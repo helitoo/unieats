@@ -1,0 +1,70 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\newcommand{\pk}[1]{\textbf{\underline{#1}}}
+\newcommand{\fk}[1]{\textit{#1}}
+% \entity{node}{position}{table}{rows}: header bar + field list, same width.
+\newcommand{\entity}[4]{%
+  \node[anchor=north, inner sep=0pt, minimum width=4.8cm] (#1-body) at (#2) {%
+    \footnotesize\begin{tabular}{@{\hspace{4pt}}l@{\hspace{6pt}}l@{\hspace{4pt}}}\rule{0pt}{27pt}#4\\[-2pt]\end{tabular}};
+  \draw[MainColor, fill=MainColor] (#1-body.north west) rectangle ([yshift=-0.55cm]#1-body.north east);
+  \node[text=white, font=\small\bfseries] at ([yshift=-0.275cm]#1-body.north) {#3};
+  \draw[MainColor, line width=0.9pt, rounded corners=2pt] (#1-body.north west) rectangle (#1-body.south east);
+  \node[inner sep=0pt, fit=(#1-body)] (#1) {};}
+\begin{document}
+\begin{tikzpicture}[rel/.style={line width=0.8pt, draw=TextSoft}, card/.style={font=\scriptsize\bfseries, text=MainColor, fill=white, inner sep=1pt}]
+
+\entity{users}{0,0}{users}{%
+\pk{user\_id} & UUID\\ full\_name & VARCHAR(100)\\ email & VARCHAR(150) U\\ phone\_number & VARCHAR(15) U\\
+password\_hash & VARCHAR(255)\\ avatar\_url & TEXT\\ role & USER/MODERATOR/ADMIN\\ is\_active & BOOLEAN\\
+created\_at & TIMESTAMP\\ updated\_at & TIMESTAMP}
+
+\entity{saved}{6.2,0}{saved\_restaurants}{%
+\pk{\fk{user\_id}} & UUID\\ \pk{\fk{restaurant\_id}} & UUID\\ created\_at & TIMESTAMP}
+
+\entity{rest}{12.4,0}{restaurants}{%
+\pk{restaurant\_id} & UUID\\ name & VARCHAR(200)\\ slug & VARCHAR(200) U\\ address & TEXT\\
+latitude, longitude & DECIMAL(9,6)\\ location & GEOGRAPHY\\ price\_range\_min/max & DECIMAL(10,2)\\
+opening\_time, closing\_time & TIME\\ rating\_avg & DECIMAL(2,1)\\ review\_count & INT\\
+cover\_image\_url & TEXT\\ status & PENDING/APPROVED/\\ & REJECTED/CLOSED\\ \fk{created\_by} & UUID\\
+created\_at, updated\_at & TIMESTAMP}
+
+\entity{rc}{18.6,0}{restaurant\_categories}{%
+\pk{\fk{restaurant\_id}} & UUID\\ \pk{\fk{category\_id}} & INT}
+
+\entity{cat}{18.6,-3.4}{categories}{%
+\pk{category\_id} & SERIAL\\ name & VARCHAR(100) U\\ slug & VARCHAR(100) U\\ icon\_url & TEXT\\ description & TEXT}
+
+\entity{contrib}{0,-6.6}{contributions}{%
+\pk{contribution\_id} & UUID\\ \fk{user\_id} & UUID\\ restaurant\_name & VARCHAR(200)\\ address & TEXT\\
+latitude, longitude & DECIMAL(9,6)\\ menu\_images & JSONB\\ note & TEXT\\ status & PENDING/APPROVED/\\ & REJECTED\\
+created\_at & TIMESTAMP}
+
+\entity{rev}{6.2,-6.6}{reviews}{%
+\pk{review\_id} & UUID\\ \fk{user\_id} & UUID\\ \fk{restaurant\_id} & UUID\\ rating & INT (1--5)\\ comment & TEXT\\
+like\_count & INT\\ created\_at, updated\_at & TIMESTAMP}
+
+\entity{photo}{6.2,-11.2}{review\_photos}{%
+\pk{photo\_id} & UUID\\ \fk{review\_id} & UUID\\ photo\_url & TEXT\\ created\_at & TIMESTAMP}
+
+\entity{menu}{18.6,-8.4}{menus}{%
+\pk{menu\_id} & UUID\\ \fk{restaurant\_id} & UUID\\ name & VARCHAR(150)\\ description & TEXT\\ price & DECIMAL(10,2)\\
+image\_url & TEXT\\ is\_available & BOOLEAN\\ \fk{category\_id} & INT\\ created\_at & TIMESTAMP}
+
+% relationships (1 -- N)
+\draw[rel] (users.east |- 0,-1.0) -- node[card,pos=0.12,above]{1} node[card,pos=0.88,above]{N} (saved.west |- 0,-1.0);
+\draw[rel] (rest.west |- 0,-1.0) -- node[card,pos=0.12,above]{1} node[card,pos=0.88,above]{N} (saved.east |- 0,-1.0);
+\draw[rel] (rest.east |- 0,-0.9) -- node[card,pos=0.15,above]{1} node[card,pos=0.85,above]{N} (rc.west |- 0,-0.9);
+\draw[rel] (cat.north) -- node[card,pos=0.2,right]{1} node[card,pos=0.8,right]{N} (rc.south);
+\draw[rel] (users.north) -- ++(0,0.5) -| node[card,pos=0.03,above]{1} node[card,pos=0.97,left]{N} ([xshift=-1.2cm]rest.north)
+  node[lbl, pos=0.25, above]{created\_by};
+\draw[rel] ([xshift=-0.6cm]users.south) -- node[card,pos=0.1,right]{1} node[card,pos=0.9,right]{N} ([xshift=-0.6cm]users.south |- contrib.north);
+\draw[rel] ([xshift=1.6cm]users.south) |- (5.2,-5.3) -- node[card,pos=0.85,right]{N} (5.2,-6.6) node[card,pos=0,left]{} ;
+\node[card] at ([xshift=1.75cm,yshift=-0.25cm]users.south) {1};
+\draw[rel] ([xshift=-1.2cm]rest.south) |- node[card,pos=0.9,above]{N} (rev.east) node[card,pos=0.05,left]{1};
+\draw[rel] (rev.south) -- node[card,pos=0.15,right]{1} node[card,pos=0.85,right]{N} (photo.north);
+\draw[rel] ([xshift=1.2cm]rest.south) |- node[card,pos=0.9,above]{N} (menu.west) node[card,pos=0.05,right]{1};
+\draw[rel, dashed] (cat.south) -- node[card,pos=0.15,right]{1} node[card,pos=0.85,right]{N} (menu.north);
+
+\node[lbl, anchor=north west, align=left] at (-2.4,-13.4) {\textbf{Ký hiệu:} \underline{\textbf{khóa chính}}, \textit{khóa ngoại}, U = unique; nét đứt = quan hệ tùy chọn (ON DELETE SET NULL).};
+\end{tikzpicture}
+\end{document}

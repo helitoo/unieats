@@ -1,9 +1,13 @@
 package com.example.unieats.activities;
 
+import android.Manifest;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -17,12 +21,23 @@ import com.example.unieats.fragments.HomeFragment;
 import com.example.unieats.fragments.ProfileFragment;
 import com.example.unieats.fragments.SearchFragment;
 import com.example.unieats.fragments.TrendingFragment;
+import com.example.unieats.entities.User;
 import com.example.unieats.helpers.AuthManager;
+import com.example.unieats.helpers.DataRepository;
 import com.example.unieats.helpers.FooterHelper;
+import com.example.unieats.helpers.LocationHelper;
+
+import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
 
     private FooterHelper.Tab currentTab = FooterHelper.Tab.HOME;
+
+    // Distances on Home/Search need location; re-render the current tab once granted.
+    private final ActivityResultLauncher<String[]> locationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), (Map<String, Boolean> result) -> {
+                if (result.containsValue(true)) switchTab(currentTab);
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,7 +61,23 @@ public class MainActivity extends AppCompatActivity {
 
         FooterHelper.setupFooter(this, currentTab);
 
-        handleIntent(getIntent());
+        // Re-check the profile on every cold start: a disabled account is signed out here.
+        DataRepository.loadCurrentUser(new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                handleIntent(getIntent());
+                if (!LocationHelper.hasPermission(MainActivity.this)) {
+                    locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                DataRepository.signOut();
+                AuthManager.goToSignin(MainActivity.this);
+            }
+        });
     }
 
     @Override

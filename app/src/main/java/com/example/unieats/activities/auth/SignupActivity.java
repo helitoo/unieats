@@ -2,7 +2,7 @@ package com.example.unieats.activities.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.TextUtils;
+import android.util.Patterns;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -18,8 +18,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.unieats.R;
 import com.example.unieats.activities.MainActivity;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.AuthManager;
-import com.example.unieats.helpers.FirebaseManager;
+import com.example.unieats.helpers.DataRepository;
 
 public class SignupActivity extends AppCompatActivity {
 
@@ -64,24 +63,24 @@ public class SignupActivity extends AppCompatActivity {
     }
 
     private void performSignup() {
-        String fullName = etFullName.getText().toString().trim();
-        String emailPhone = etEmailPhone.getText().toString().trim();
-        String password = etPassword.getText().toString().trim();
-        String confirmPassword = etConfirmPassword.getText().toString().trim();
+        String name = etFullName.getText().toString().trim();
+        String email = etEmailPhone.getText().toString().trim();
+        String password = etPassword.getText().toString();
+        String confirm = etConfirmPassword.getText().toString();
 
-        if (TextUtils.isEmpty(fullName)) {
+        if (name.isEmpty()) {
             etFullName.setError("Vui lòng nhập họ tên");
             return;
         }
-        if (TextUtils.isEmpty(emailPhone)) {
-            etEmailPhone.setError("Vui lòng nhập email");
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            etEmailPhone.setError("Vui lòng nhập email hợp lệ");
             return;
         }
-        if (TextUtils.isEmpty(password) || password.length() < 6) {
+        if (password.length() < 6) {
             etPassword.setError("Mật khẩu phải có ít nhất 6 ký tự");
             return;
         }
-        if (!password.equals(confirmPassword)) {
+        if (!password.equals(confirm)) {
             etConfirmPassword.setError("Mật khẩu xác nhận không khớp");
             return;
         }
@@ -91,33 +90,21 @@ public class SignupActivity extends AppCompatActivity {
         }
 
         btnSignup.setEnabled(false);
+        DataRepository.signUp(name, email, password, new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                Toast.makeText(SignupActivity.this, "Tạo tài khoản thành công!", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(SignupActivity.this, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            }
 
-        FirebaseManager.getInstance().getAuth()
-                .createUserWithEmailAndPassword(emailPhone, password)
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful() && task.getResult() != null && task.getResult().getUser() != null) {
-                        String uid = task.getResult().getUser().getUid();
-                        User newUser = new User(uid, fullName, emailPhone, "", "USER", "Đang hoạt động", "");
-
-                        FirebaseManager.getInstance().getUsersRef()
-                                .document(uid)
-                                .set(newUser)
-                                .addOnSuccessListener(aVoid -> {
-                                    AuthManager.setLoggedIn(SignupActivity.this, true);
-                                    Toast.makeText(SignupActivity.this, "Tạo tài khoản thành công!", Toast.LENGTH_SHORT).show();
-                                    Intent intent = new Intent(SignupActivity.this, MainActivity.class);
-                                    startActivity(intent);
-                                    finish();
-                                })
-                                .addOnFailureListener(e -> {
-                                    btnSignup.setEnabled(true);
-                                    Toast.makeText(SignupActivity.this, "Lỗi lưu dữ liệu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                                });
-                    } else {
-                        btnSignup.setEnabled(true);
-                        String errorMsg = task.getException() != null ? task.getException().getMessage() : "Đăng ký thất bại";
-                        Toast.makeText(SignupActivity.this, "Lỗi: " + errorMsg, Toast.LENGTH_LONG).show();
-                    }
-                });
+            @Override
+            public void onError(String message) {
+                btnSignup.setEnabled(true);
+                Toast.makeText(SignupActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

@@ -2,6 +2,7 @@ package com.example.unieats.activities.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Patterns;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -14,6 +15,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.unieats.R;
+import com.example.unieats.helpers.DataRepository;
 
 public class PasswordRestoreActivity extends AppCompatActivity {
 
@@ -43,9 +45,27 @@ public class PasswordRestoreActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        btnSendOtp.setOnClickListener(v -> 
-            Toast.makeText(PasswordRestoreActivity.this, "Mã OTP đã được gửi!", Toast.LENGTH_SHORT).show()
-        );
+        btnSendOtp.setOnClickListener(v -> {
+            String email = etEmailPhone.getText().toString().trim();
+            if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+                etEmailPhone.setError("Vui lòng nhập email hợp lệ");
+                return;
+            }
+            btnSendOtp.setEnabled(false);
+            DataRepository.sendPasswordReset(email, new DataRepository.Callback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                    btnSendOtp.setEnabled(true);
+                    Toast.makeText(PasswordRestoreActivity.this, "Đã gửi liên kết đặt lại mật khẩu tới " + email, Toast.LENGTH_LONG).show();
+                }
+
+                @Override
+                public void onError(String message) {
+                    btnSendOtp.setEnabled(true);
+                    Toast.makeText(PasswordRestoreActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+            });
+        });
 
         tvBackToLogin.setOnClickListener(v -> {
             Intent intent = new Intent(PasswordRestoreActivity.this, SigninActivity.class);

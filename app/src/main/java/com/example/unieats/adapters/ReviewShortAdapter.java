@@ -40,8 +40,7 @@ public class ReviewShortAdapter extends RecyclerView.Adapter<ReviewShortAdapter.
         holder.itemView.setOnClickListener(v -> {
             Context context = v.getContext();
             Intent intent = new Intent(context, DetailRestaurantActivity.class);
-            intent.putExtra("EXTRA_RESTAURANT_NAME", item.getRestaurantName());
-            intent.putExtra("EXTRA_RESTAURANT_ADDRESS", item.getRestaurantAddress());
+            intent.putExtra(DetailRestaurantActivity.EXTRA_RESTAURANT_ID, item.getRestaurantId());
             context.startActivity(intent);
         });
     }

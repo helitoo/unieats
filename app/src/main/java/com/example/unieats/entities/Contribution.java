@@ -1,39 +1,33 @@
 package com.example.unieats.entities;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/** Firestore document: contributions/{contributionId}. Links to the PENDING restaurant it created. */
 public class Contribution {
     private String contributionId;
     private String userId;
+    private String restaurantId;
     private String restaurantName;
     private String address;
     private Double latitude;
     private Double longitude;
-    private List<String> menuImages;
+    private String coverImageUrl;
+    private List<String> menuImages = new ArrayList<>();
     private String note;
-    private String status; // PENDING, APPROVED, REJECTED
-    private String createdAt;
+    private String status = "PENDING"; // PENDING, APPROVED, REJECTED
+    private long createdAt;
 
     public Contribution() {}
-
-    public Contribution(String contributionId, String userId, String restaurantName, String address, Double latitude, Double longitude, List<String> menuImages, String note, String status, String createdAt) {
-        this.contributionId = contributionId;
-        this.userId = userId;
-        this.restaurantName = restaurantName;
-        this.address = address;
-        this.latitude = latitude;
-        this.longitude = longitude;
-        this.menuImages = menuImages;
-        this.note = note;
-        this.status = status;
-        this.createdAt = createdAt;
-    }
 
     public String getContributionId() { return contributionId; }
     public void setContributionId(String contributionId) { this.contributionId = contributionId; }
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
+
+    public String getRestaurantId() { return restaurantId; }
+    public void setRestaurantId(String restaurantId) { this.restaurantId = restaurantId; }
 
     public String getRestaurantName() { return restaurantName; }
     public void setRestaurantName(String restaurantName) { this.restaurantName = restaurantName; }
@@ -47,6 +41,9 @@ public class Contribution {
     public Double getLongitude() { return longitude; }
     public void setLongitude(Double longitude) { this.longitude = longitude; }
 
+    public String getCoverImageUrl() { return coverImageUrl; }
+    public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
+
     public List<String> getMenuImages() { return menuImages; }
     public void setMenuImages(List<String> menuImages) { this.menuImages = menuImages; }
 
@@ -56,6 +53,6 @@ public class Contribution {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public String getCreatedAt() { return createdAt; }
-    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
+    public long getCreatedAt() { return createdAt; }
+    public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
 }

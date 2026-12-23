@@ -33,9 +33,10 @@ public class UserShortAdapter extends RecyclerView.Adapter<UserShortAdapter.View
         User item = userList.get(position);
         holder.tvUserName.setText(item.getName());
 
-        String roleStatus = String.format("%s · %s",
-                item.getRole() != null ? item.getRole() : "User",
-                item.getStatus() != null ? item.getStatus() : "Đang hoạt động");
+        String roleStr = item.isAdmin() ? "Quản trị viên" : item.isModerator() ? "Kiểm duyệt viên" : "Người dùng";
+        String statusStr = item.getStatus();
+
+        String roleStatus = String.format("%s · %s", roleStr, statusStr);
         holder.tvUserRoleStatus.setText(roleStatus);
     }
 

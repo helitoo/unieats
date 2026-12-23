@@ -1,7 +1,12 @@
 package com.example.unieats.activities.profiles;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -14,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ManageUserAdapter;
 import com.example.unieats.entities.User;
+import com.example.unieats.helpers.DataRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +27,13 @@ import java.util.List;
 public class ManageUserActivity extends AppCompatActivity {
 
     private ImageView tvBack;
+    private EditText etUserSearch;
     private RecyclerView rvUsers;
+    private TextView tvTotalUsersCount, tvActiveUsersCount, tvDisabledUsersCount;
+
+    private final List<User> fullUserList = new ArrayList<>();
+    private final List<User> displayUserList = new ArrayList<>();
+    private ManageUserAdapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,23 +53,88 @@ public class ManageUserActivity extends AppCompatActivity {
 
     private void initViews() {
         tvBack = findViewById(R.id.tvBack);
+        etUserSearch = findViewById(R.id.etUserSearch);
         rvUsers = findViewById(R.id.rvUsers);
         rvUsers.setLayoutManager(new LinearLayoutManager(this));
+
+        tvTotalUsersCount = findViewById(R.id.tvTotalUsersCount);
+        tvActiveUsersCount = findViewById(R.id.tvActiveUsersCount);
+        tvDisabledUsersCount = findViewById(R.id.tvDisabledUsersCount);
     }
 
     private void setupUserList() {
-        List<User> userList = new ArrayList<>();
-        userList.add(new User("1", "Nguyễn Minh Anh", "minhanh@gmail.com", "0901234567", "USER", "Đang hoạt động", null));
-        userList.add(new User("2", "Trần Thị Bình", "thibinh@gmail.com", "0912345678", "MODERATOR", "Đang hoạt động", null));
-        userList.add(new User("3", "Lê Hoài Cường", "hoaicuong@gmail.com", "0987654321", "USER", "Tạm dừng", null));
-        userList.add(new User("4", "Phạm Hoàng Dung", "hoangdung@gmail.com", "0971122334", "ADMIN", "Đang hoạt động", null));
-        userList.add(new User("5", "Đỗ Quốc Emp", "quocemp@gmail.com", "0934455667", "USER", "Đang hoạt động", null));
-
-        ManageUserAdapter adapter = new ManageUserAdapter(userList);
+        adapter = new ManageUserAdapter(displayUserList, () -> updateStatistics(fullUserList));
         rvUsers.setAdapter(adapter);
+        DataRepository.getUsers(new DataRepository.Callback<List<User>>() {
+            @Override
+            public void onSuccess(List<User> users) {
+                fullUserList.clear();
+                fullUserList.addAll(users);
+                updateStatistics(fullUserList);
+                filterUsers(etUserSearch != null ? etUserSearch.getText().toString() : "");
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(ManageUserActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void filterUsers(String query) {
+        displayUserList.clear();
+        if (query == null || query.trim().isEmpty()) {
+            displayUserList.addAll(fullUserList);
+        } else {
+            String lower = query.trim().toLowerCase();
+            for (User u : fullUserList) {
+                if ((u.getName() != null && u.getName().toLowerCase().contains(lower)) ||
+                    (u.getEmail() != null && u.getEmail().toLowerCase().contains(lower)) ||
+                    (u.getPhone() != null && u.getPhone().contains(lower)) ||
+                    (u.getRole() != null && u.getRole().toLowerCase().contains(lower))) {
+                    displayUserList.add(u);
+                }
+            }
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void updateStatistics(List<User> userList) {
+        int total = userList.size();
+        int activeCount = 0;
+        int disabledCount = 0;
+
+        for (User u : userList) {
+            if (u.isActive()) {
+                activeCount++;
+            } else {
+                disabledCount++;
+            }
+        }
+
+        if (tvTotalUsersCount != null) tvTotalUsersCount.setText(String.valueOf(total));
+        if (tvActiveUsersCount != null) tvActiveUsersCount.setText(String.valueOf(activeCount));
+        if (tvDisabledUsersCount != null) tvDisabledUsersCount.setText(String.valueOf(disabledCount));
     }
 
     private void setupListeners() {
         tvBack.setOnClickListener(v -> finish());
+
+        if (etUserSearch != null) {
+            etUserSearch.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    filterUsers(s.toString());
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+        }
     }
 }

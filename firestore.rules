@@ -1,0 +1,92 @@
+rules_version = '2';
+
+// UniEats – Cloud Firestore security rules.
+// Deploy: Firebase Console > Firestore Database > Rules > paste this file > Publish
+//         (or `firebase deploy --only firestore:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function me() { return get(/databases/$(database)/documents/users/$(uid())).data; }
+    function isActive() { return signedIn() && me().active == true; }
+    function isAdmin() { return isActive() && me().role == 'ADMIN'; }
+    function isMod() { return isActive() && me().role in ['ADMIN', 'MODERATOR']; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function restaurant(id) { return get(/databases/$(database)/documents/restaurants/$(id)).data; }
+
+    // ---------------------------------------------------------------- users
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+      // Self-registration always starts as an active USER: nobody can make themselves ADMIN.
+      allow create: if signedIn() && uid() == userId
+                    && request.resource.data.role == 'USER'
+                    && request.resource.data.active == true;
+      allow update: if (signedIn() && uid() == userId && !changed().hasAny(['role', 'active', 'email', 'userId']))
+                    || (isAdmin() && uid() != userId && changed().hasOnly(['active', 'updatedAt']));
+
+      match /saved_restaurants/{restaurantId} {
+        allow read, write: if signedIn() && uid() == userId;
+      }
+    }
+
+    // ---------------------------------------------------------------- categories
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------- restaurants
+    match /restaurants/{restaurantId} {
+      allow read: if resource.data.status in ['APPROVED', 'CLOSED']
+                  || isMod()
+                  || (signedIn() && resource.data.createdBy == uid());
+      // Contributions enter the moderation queue with empty rating stats.
+      allow create: if isActive()
+                    && request.resource.data.createdBy == uid()
+                    && request.resource.data.status == 'PENDING'
+                    && request.resource.data.ratingAvg == 0
+                    && request.resource.data.reviewCount == 0;
+      // Moderators change status; any active user may only touch rating stats (review transaction).
+      allow update: if isMod()
+                    || (isActive() && changed().hasOnly(['ratingAvg', 'reviewCount']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.createdBy == uid());
+
+      match /menus/{menuId} {
+        allow read: if true;
+        allow write: if isMod() || (signedIn() && restaurant(restaurantId).createdBy == uid());
+      }
+    }
+
+    // ---------------------------------------------------------------- reviews
+    match /reviews/{reviewId} {
+      function validReview(d) {
+        return d.rating is int && d.rating >= 1 && d.rating <= 5
+            && d.comment is string && d.comment.size() > 0 && d.comment.size() <= 1000
+            && d.photos is list && d.photos.size() <= 3;
+      }
+      allow read: if true;
+      allow create: if isActive()
+                    && request.resource.data.userId == uid()
+                    && request.resource.data.likeCount == 0
+                    && validReview(request.resource.data);
+      allow update: if (isActive() && resource.data.userId == uid()
+                        && changed().hasOnly(['rating', 'comment', 'photos', 'updatedAt'])
+                        && validReview(request.resource.data))
+                    || (isActive() && changed().hasOnly(['likedBy', 'likeCount']));
+      allow delete: if signedIn() && (resource.data.userId == uid()
+                                      || isMod()
+                                      || restaurant(resource.data.restaurantId).createdBy == uid());
+    }
+
+    // ---------------------------------------------------------------- contributions
+    match /contributions/{contributionId} {
+      allow read: if isMod() || (signedIn() && resource.data.userId == uid());
+      allow create: if isActive()
+                    && request.resource.data.userId == uid()
+                    && request.resource.data.status == 'PENDING';
+      allow update: if isMod();
+      allow delete: if isAdmin() || (signedIn() && resource.data.userId == uid());
+    }
+  }
+}

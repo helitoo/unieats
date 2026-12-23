@@ -3,6 +3,7 @@ package com.example.unieats.activities.profiles;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,6 +18,9 @@ import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.adapters.ReviewShortAdapter;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.entities.ReviewShort;
+import com.example.unieats.entities.Review;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.FirebaseManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +31,8 @@ public class HistoryActivity extends AppCompatActivity {
     private TextView btnTabReviews, btnTabContributed;
     private RecyclerView rvHistoryList;
 
+    private final List<ReviewShort> reviewShorts = new ArrayList<>();
+    private final List<Restaurant> contributed = new ArrayList<>();
     private ReviewShortAdapter reviewShortAdapter;
     private RestaurantAdapter restaurantAdapter;
     private boolean isReviewTab = true;
@@ -43,9 +49,16 @@ public class HistoryActivity extends AppCompatActivity {
         });
 
         initViews();
-        setupAdapters();
+        reviewShortAdapter = new ReviewShortAdapter(reviewShorts);
+        restaurantAdapter = new RestaurantAdapter(contributed);
         setupListeners();
         switchTab(true);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadData();
     }
 
     private void initViews() {
@@ -57,21 +70,46 @@ public class HistoryActivity extends AppCompatActivity {
         rvHistoryList.setLayoutManager(new LinearLayoutManager(this));
     }
 
-    private void setupAdapters() {
-        // Tab 1 Data: ReviewShort list
-        List<ReviewShort> reviewShortList = new ArrayList<>();
-        reviewShortList.add(new ReviewShort("Cơm nhà Góc Sân Trường", "Khu Phố 6, Linh Trung, Thủ Đức", 5, "Ngon và hợp túi tiền"));
-        reviewShortList.add(new ReviewShort("Bún bò Cô Ba", "Làng Đại Học, Thủ Đức", 4, "Nước dùng đậm đà"));
-        reviewShortList.add(new ReviewShort("Bún bò Huế An Nhiên", "Làng Đại học, Thủ Đức", 5, "Quán sạch sẽ"));
+    private void loadData() {
+        String uid = FirebaseManager.getInstance().getUid();
+        if (uid == null) return;
 
-        reviewShortAdapter = new ReviewShortAdapter(reviewShortList);
+        DataRepository.getReviewsByUser(uid, new DataRepository.Callback<List<Review>>() {
+            @Override
+            public void onSuccess(List<Review> reviews) {
+                reviewShorts.clear();
+                for (Review r : reviews) reviewShorts.add(r.toShort());
+                reviewShortAdapter.notifyDataSetChanged();
+            }
 
-        // Tab 2 Data: Restaurant list
-        List<Restaurant> contributedList = new ArrayList<>();
-        contributedList.add(new Restaurant("Cơm nhà Góc Sân Trường", "Khu Phố 6, Linh Trung, Thủ Đức", 4.8, 128, 25000, 45000, "500 m", "Đã duyệt"));
-        contributedList.add(new Restaurant("Quán Lẩu Sinh Viên 99k", "Làng Đại Học, Thủ Đức", 4.6, 42, 99000, 150000, "1.0 km", "Chờ duyệt"));
+            @Override
+            public void onError(String message) {
+                Toast.makeText(HistoryActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
+        });
 
-        restaurantAdapter = new RestaurantAdapter(contributedList);
+        DataRepository.getRestaurantsByCreator(uid, new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> list) {
+                contributed.clear();
+                // The card's tag chip shows moderation status of each contribution.
+                for (Restaurant r : list) r.setTag(statusLabel(r.getStatus()));
+                contributed.addAll(list);
+                restaurantAdapter.notifyDataSetChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(HistoryActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    static String statusLabel(String status) {
+        if ("APPROVED".equalsIgnoreCase(status)) return "Đã duyệt";
+        if ("REJECTED".equalsIgnoreCase(status)) return "Bị từ chối";
+        if ("CLOSED".equalsIgnoreCase(status)) return "Đã đóng cửa";
+        return "Chờ duyệt";
     }
 
     private void setupListeners() {

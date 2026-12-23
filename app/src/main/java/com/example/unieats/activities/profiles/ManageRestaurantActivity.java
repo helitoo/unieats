@@ -3,6 +3,7 @@ package com.example.unieats.activities.profiles;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
+ýimport android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ManageRestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
+import com.example.unieats.helpers.DataRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,7 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     private ImageView tvBack;
     private RecyclerView rvManageRestaurants;
     private TextView chipAll, chipPending, chipApproved, chipRejected, chipClosed;
+    private TextView tvTotalRestaurantsCount, tvPendingCount, tvApprovedCount, tvRejectedCount;
 
     private final List<Restaurant> fullList = new ArrayList<>();
     private final List<Restaurant> filteredList = new ArrayList<>();
@@ -56,43 +59,57 @@ public class ManageRestaurantActivity extends AppCompatActivity {
         chipApproved = findViewById(R.id.chipApproved);
         chipRejected = findViewById(R.id.chipRejected);
         chipClosed = findViewById(R.id.chipClosed);
+
+        tvTotalRestaurantsCount = findViewById(R.id.tvTotalRestaurantsCount);
+        tvPendingCount = findViewById(R.id.tvPendingCount);
+        tvApprovedCount = findViewById(R.id.tvApprovedCount);
+        tvRejectedCount = findViewById(R.id.tvRejectedCount);
     }
 
     private void setupRestaurantList() {
-        Restaurant r1 = new Restaurant("Bún bò Huế An Nhiên", "123 Đường Xô Viết Nghệ Tĩnh, Bình Thạnh", 4.5, 32, 35000, 55000);
-        r1.setStatus("PENDING");
-        r1.setOpeningTime("06:30");
-        r1.setClosingTime("21:30");
-
-        Restaurant r2 = new Restaurant("Cơm tấm Đêm Làng Đại Học", "Khu Phố 6, Linh Trung, Thủ Đức", 4.8, 120, 25000, 45000);
-        r2.setStatus("APPROVED");
-        r2.setOpeningTime("17:00");
-        r2.setClosingTime("02:00");
-
-        Restaurant r3 = new Restaurant("Lẩu Thái Xóm Trọ", "45 Đường Số 8, Linh Trung, Thủ Đức", 4.2, 18, 70000, 150000);
-        r3.setStatus("REJECTED");
-        r3.setOpeningTime("10:00");
-        r3.setClosingTime("22:00");
-
-        Restaurant r4 = new Restaurant("Quán Trà Sữa Học Bài", "88 Võ Văn Ngân, Thủ Đức", 4.6, 95, 25000, 50000);
-        r4.setStatus("CLOSED");
-        r4.setOpeningTime("08:00");
-        r4.setClosingTime("22:30");
-
-        Restaurant r5 = new Restaurant("Gà Rán Chợ Đêm", "Cổng A Làng Đại Học, Thủ Đức", 4.3, 45, 30000, 60000);
-        r5.setStatus("PENDING");
-        r5.setOpeningTime("15:00");
-        r5.setClosingTime("23:00");
-
-        fullList.add(r1);
-        fullList.add(r2);
-        fullList.add(r3);
-        fullList.add(r4);
-        fullList.add(r5);
-
-        filteredList.addAll(fullList);
-        adapter = new ManageRestaurantAdapter(filteredList);
+        adapter = new ManageRestaurantAdapter(filteredList, this::updateStatistics);
         rvManageRestaurants.setAdapter(adapter);
+        DataRepository.getAllRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> result) {
+                fullList.clear();
+                fullList.addAll(result);
+                filterByStatus("PENDING", chipPending); // moderation queue first
+                updateStatistics();
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(ManageRestaurantActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void updateStatistics() {
+        int total = fullList.size();
+        int pending = 0;
+        int approved = 0;
+        int rejected = 0;
+
+        for (Restaurant r : fullList) {
+            String status = r.getStatus() != null ? r.getStatus().toUpperCase() : "";
+            switch (status) {
+                case "PENDING":
+                    pending++;
+                    break;
+                case "APPROVED":
+                    approved++;
+                    break;
+                case "REJECTED":
+                    rejected++;
+                    break;
+            }
+        }
+
+        if (tvTotalRestaurantsCount != null) tvTotalRestaurantsCount.setText(String.valueOf(total));
+        if (tvPendingCount != null) tvPendingCount.setText(String.valueOf(pending));
+        if (tvApprovedCount != null) tvApprovedCount.setText(String.valueOf(approved));
+        if (tvRejectedCount != null) tvRejectedCount.setText(String.valueOf(rejected));
     }
 
     private void setupListeners() {
@@ -108,7 +125,7 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     private void filterByStatus(String status, TextView selectedChip) {
         resetChipStyles();
         selectedChip.setBackgroundResource(R.drawable.bg_chip_selected);
-        selectedChip.setTextColor(ContextCompat.getColor(this, R.color.neutral_0));
+        selectedChip.setTextColor(ContextCompat.getColor(this, R.color.orange_500));
 
         filteredList.clear();
         if (status == null) {

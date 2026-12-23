@@ -1,0 +1,31 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[
+  layer/.style={box, text width=4.2cm, minimum height=1.0cm, font=\footnotesize},
+  helper/.style={sbox, text width=3.4cm, minimum height=0.9cm, font=\footnotesize},
+  cloud/.style={draw=Orange, fill=Orange!8, rounded corners=4pt, line width=0.8pt, align=center, text width=4.2cm, minimum height=1.05cm, font=\footnotesize, inner sep=4pt}]
+\node[layer] (ui)   at (0,0)    {\textbf{Giao diện}: Activities, Fragments};
+\node[layer] (ad)   at (0,-1.4) {\textbf{Adapters} (RecyclerView)};
+\node[layer] (repo) at (0,-2.8) {\textbf{DataRepository}: truy cập dữ liệu, Callback bất đồng bộ};
+\node[layer] (ent)  at (0,-4.2) {\textbf{Entities}: User, Restaurant, Review, Contribution, Category};
+\node[helper] (ih) at (5.4,-2.8) {\textbf{ImageHelper} (Glide)};
+\node[helper] (cm) at (5.4,-4.0) {\textbf{CloudinaryManager}};
+\node[helper] (lh) at (5.4,-5.4) {\textbf{LocationHelper}};
+\node[lbl, align=center] (note) at (5.4,-6.25) {tiện ích dùng chung, gọi từ Giao diện / Adapters};
+\draw[arr] (ui) -- (ad); \draw[arr] (ad) -- (repo); \draw[arr] (repo) -- (ent);
+\begin{scope}[on background layer]
+\node[draw=MainColor, dashed, rounded corners=6pt, fit=(ui)(ent)(ih)(cm)(lh)(note), inner sep=9pt,
+  label={[font=\bfseries, text=MainColor]above:Ứng dụng Android (Java)}] (app) {};
+\end{scope}
+\node[cloud] (auth) at (11.6,0)    {\textbf{Firebase Authentication}\\Email/mật khẩu, đặt lại mật khẩu};
+\node[cloud] (fs)   at (11.6,-1.4) {\textbf{Cloud Firestore} + Security Rules};
+\node[cloud] (cl)   at (11.6,-3.4) {\textbf{Cloudinary}\\lưu trữ ảnh + CDN};
+\node[cloud, draw=TextSoft, fill=TextSoft!6] (gm) at (11.6,-5.4) {\textbf{Google Maps, Geocoder}\\chỉ đường, tọa độ địa chỉ};
+\draw[arr, draw=Orange] (repo.east) -- ++(0.5,0) |- node[lbl, pos=0.75, above]{xác thực} (auth.west);
+\draw[arr, draw=Orange] (repo.east) ++(0.5,0) |- node[lbl, pos=0.75, above]{đọc/ghi, transaction} (fs.west);
+\draw[arr, draw=Orange] (cm.east) -- node[lbl, below, sloped]{upload (unsigned)} (cl.west);
+\draw[darr, draw=Orange] (cl.west) -- node[lbl, above, sloped]{tải ảnh} (ih.east);
+\draw[arr] (lh.east) -- node[lbl, above]{Intent / API hệ thống} (gm.west);
+\end{tikzpicture}
+\end{document}

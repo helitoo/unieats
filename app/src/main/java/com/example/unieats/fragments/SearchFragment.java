@@ -22,6 +22,8 @@ import com.example.unieats.activities.MainActivity;
 import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.FooterHelper;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.LocationHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,8 +39,8 @@ public class SearchFragment extends Fragment {
     private RecyclerView rvSearchResults;
 
     private RestaurantAdapter adapter;
-    private List<Restaurant> fullList;
-    private List<Restaurant> filteredList;
+    private final List<Restaurant> fullList = new ArrayList<>();
+    private final List<Restaurant> filteredList = new ArrayList<>();
     private boolean isAscending = true;
     private String initialQuery = "";
 
@@ -87,19 +89,28 @@ public class SearchFragment extends Fragment {
     }
 
     private void setupData() {
-        fullList = new ArrayList<>();
-        fullList.add(new Restaurant("Cơm nhà Góc Sân Trường", "Khu Phố 6, Linh Trung, Thủ Đức", 4.8, 128, 25000, 45000, "500 m", "Giá sinh viên"));
-        fullList.add(new Restaurant("Bún bò Cô Ba", "Làng Đại Học, Thủ Đức", 4.7, 96, 30000, 45000, "800 m", "Được yêu thích"));
-        fullList.add(new Restaurant("Trà sữa Gong Cha", "Đường Võ Văn Ngân, Thủ Đức", 4.5, 210, 35000, 60000, "1.2 km", "Giảm 20%"));
-        fullList.add(new Restaurant("Bún đậu Mắm Tôm Phố Cổ", "Đường Đặng Văn Bi, Thủ Đức", 4.6, 85, 35000, 55000, "1.5 km", "Gần tôi"));
-        fullList.add(new Restaurant("Cơm Tấm Ba Ghiền", "Xa Lộ Hà Nội, Thủ Đức", 4.9, 340, 40000, 75000, "2.0 km", "Quán HOT"));
-
-        filteredList = new ArrayList<>(fullList);
         adapter = new RestaurantAdapter(filteredList);
         rvSearchResults.setAdapter(adapter);
-
         updateResultCount();
+
+        DataRepository.getApprovedRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> result) {
+                if (!isAdded()) return;
+                LocationHelper.applyDistances(requireContext(), result);
+                fullList.clear();
+                fullList.addAll(result);
+                filter(etSearchQuery.getText().toString());
+            }
+
+            @Override
+            public void onError(String message) {
+                if (isAdded()) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
+
+    private String activeChipFilter = "";
 
     private void setupListeners(View view) {
         tvBack.setOnClickListener(v -> {
@@ -125,7 +136,6 @@ public class SearchFragment extends Fragment {
 
         tvSortOrder.setOnClickListener(v -> {
             isAscending = !isAscending;
-            sortList();
             if (isAscending) {
                 tvSortOrder.setText("Tăng dần (giá)");
                 Toast.makeText(requireContext(), "Sắp xếp giá tăng dần", Toast.LENGTH_SHORT).show();
@@ -133,6 +143,7 @@ public class SearchFragment extends Fragment {
                 tvSortOrder.setText("Giảm dần (giá)");
                 Toast.makeText(requireContext(), "Sắp xếp giá giảm dần", Toast.LENGTH_SHORT).show();
             }
+            filter(etSearchQuery.getText().toString());
         });
 
         setupChipListeners(view);
@@ -149,16 +160,23 @@ public class SearchFragment extends Fragment {
         for (TextView chip : chips) {
             if (chip != null) {
                 chip.setOnClickListener(v -> {
-                    for (TextView c : chips) {
-                        if (c != null) {
-                            c.setBackgroundResource(R.drawable.bg_chip_normal);
-                            c.setTextColor(getResources().getColor(R.color.neutral_700, requireActivity().getTheme()));
+                    String text = chip.getText().toString();
+                    if (text.equalsIgnoreCase(activeChipFilter)) {
+                        activeChipFilter = ""; // toggle off
+                        chip.setBackgroundResource(R.drawable.bg_chip_normal);
+                        chip.setTextColor(getResources().getColor(R.color.neutral_700, requireActivity().getTheme()));
+                    } else {
+                        activeChipFilter = text;
+                        for (TextView c : chips) {
+                            if (c != null) {
+                                c.setBackgroundResource(R.drawable.bg_chip_normal);
+                                c.setTextColor(getResources().getColor(R.color.neutral_700, requireActivity().getTheme()));
+                            }
                         }
+                        chip.setBackgroundResource(R.drawable.bg_chip_selected);
+                        chip.setTextColor(getResources().getColor(R.color.orange_500, requireActivity().getTheme()));
                     }
-                    chip.setBackgroundResource(R.drawable.bg_chip_selected);
-                    chip.setTextColor(getResources().getColor(R.color.orange_500, requireActivity().getTheme()));
-
-                    filter(chip.getText().toString());
+                    filter(etSearchQuery.getText().toString());
                 });
             }
         }
@@ -166,18 +184,42 @@ public class SearchFragment extends Fragment {
 
     private void filter(String query) {
         filteredList.clear();
-        if (query == null || query.trim().isEmpty()) {
-            filteredList.addAll(fullList);
-        } else {
-            String lowerQuery = query.toLowerCase(Locale.getDefault());
-            for (Restaurant item : fullList) {
-                if (item.getName().toLowerCase(Locale.getDefault()).contains(lowerQuery)
-                        || item.getAddress().toLowerCase(Locale.getDefault()).contains(lowerQuery)
-                        || (item.getTag() != null && item.getTag().toLowerCase(Locale.getDefault()).contains(lowerQuery))) {
-                    filteredList.add(item);
+        String lowerQuery = (query != null) ? query.toLowerCase(Locale.getDefault()).trim() : "";
+
+        for (Restaurant item : fullList) {
+            // Text search match
+            boolean matchesQuery = lowerQuery.isEmpty() ||
+                    (item.getName() != null && item.getName().toLowerCase(Locale.getDefault()).contains(lowerQuery)) ||
+                    (item.getAddress() != null && item.getAddress().toLowerCase(Locale.getDefault()).contains(lowerQuery)) ||
+                    (item.getTag() != null && item.getTag().toLowerCase(Locale.getDefault()).contains(lowerQuery));
+
+            if (!matchesQuery) continue;
+
+            // Chip filter match
+            boolean matchesChip = true;
+            if (!activeChipFilter.isEmpty()) {
+                String chipLower = activeChipFilter.toLowerCase(Locale.getDefault());
+                if (chipLower.contains("giá tốt")) {
+                    matchesChip = item.getPriceRangeMin() <= 35000;
+                } else if (chipLower.contains("đánh giá cao")) {
+                    matchesChip = item.getRatingAvg() >= 4.5;
+                } else if (chipLower.contains("1 km")) {
+                    matchesChip = item.getDistanceMeters() >= 0 && item.getDistanceMeters() <= 1000;
+                } else if (chipLower.contains("gần tôi")) {
+                    matchesChip = item.getDistanceMeters() >= 0 && item.getDistanceMeters() <= 3000;
+                } else if (chipLower.contains("đang mở")) {
+                    matchesChip = item.isOpenNow();
+                } else {
+                    matchesChip = (item.getTag() != null && item.getTag().toLowerCase(Locale.getDefault()).contains(chipLower))
+                            || (item.getName() != null && item.getName().toLowerCase(Locale.getDefault()).contains(chipLower));
                 }
             }
+
+            if (matchesChip) {
+                filteredList.add(item);
+            }
         }
+
         sortList();
         updateResultCount();
     }

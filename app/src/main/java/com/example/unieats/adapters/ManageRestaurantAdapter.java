@@ -8,22 +8,34 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.unieats.R;
 import com.example.unieats.entities.Restaurant;
+import com.example.unieats.helpers.DataRepository;
 
 import java.text.DecimalFormat;
 import java.util.List;
 
 public class ManageRestaurantAdapter extends RecyclerView.Adapter<ManageRestaurantAdapter.ViewHolder> {
 
+    public interface OnStatusChangeListener {
+        void onStatusChanged();
+    }
+
     private final List<Restaurant> restaurantList;
+    private OnStatusChangeListener statusChangeListener;
 
     public ManageRestaurantAdapter(List<Restaurant> restaurantList) {
         this.restaurantList = restaurantList;
+    }
+
+    public ManageRestaurantAdapter(List<Restaurant> restaurantList, OnStatusChangeListener listener) {
+        this.restaurantList = restaurantList;
+        this.statusChangeListener = listener;
     }
 
     @NonNull
@@ -42,35 +54,39 @@ public class ManageRestaurantAdapter extends RecyclerView.Adapter<ManageRestaura
 
         holder.tvDetailAddress.setText(String.format("Địa chỉ: %s", item.getAddress() != null ? item.getAddress() : "Chưa có"));
         
-        String opening = item.getOpeningTime() != null ? item.getOpeningTime() : "06:00";
-        String closing = item.getClosingTime() != null ? item.getClosingTime() : "21:00";
+        String opening = item.getOpeningTime() != null ? item.getOpeningTime() : "--:--";
+        String closing = item.getClosingTime() != null ? item.getClosingTime() : "--:--";
         holder.tvDetailHours.setText(String.format("Giờ mở cửa: %s – %s", opening, closing));
 
         DecimalFormat df = new DecimalFormat("#,###");
         String priceText = String.format("Khoảng giá: %s – %s đ",
-                df.format(item.getPriceRangeMin() > 0 ? item.getPriceRangeMin() : 20000),
-                df.format(item.getPriceRangeMax() > 0 ? item.getPriceRangeMax() : 50000));
+                df.format(item.getPriceRangeMin()),
+                df.format(item.getPriceRangeMax()));
         holder.tvDetailPrice.setText(priceText);
 
         // Status styling
         String status = item.getStatus() != null ? item.getStatus().toUpperCase() : "PENDING";
-        holder.tvStatusBadge.setText(status);
-
+        String statusDisplayName;
         switch (status) {
             case "APPROVED":
+                statusDisplayName = "Đã duyệt";
                 holder.tvStatusBadge.setTextColor(Color.parseColor("#16A34A"));
                 break;
             case "REJECTED":
+                statusDisplayName = "Đã từ chối";
                 holder.tvStatusBadge.setTextColor(Color.parseColor("#DC2626"));
                 break;
             case "CLOSED":
+                statusDisplayName = "Đã đóng cửa";
                 holder.tvStatusBadge.setTextColor(Color.parseColor("#737373"));
                 break;
             case "PENDING":
             default:
+                statusDisplayName = "Đang chờ";
                 holder.tvStatusBadge.setTextColor(Color.parseColor("#D97706"));
                 break;
         }
+        holder.tvStatusBadge.setText(statusDisplayName);
 
         // Expand/Collapse state
         if (item.isExpanded()) {
@@ -90,29 +106,36 @@ public class ManageRestaurantAdapter extends RecyclerView.Adapter<ManageRestaura
             }
         });
 
-        holder.btnApprove.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
-            if (pos != RecyclerView.NO_POSITION) {
-                item.setStatus("APPROVED");
-                notifyItemChanged(pos);
-            }
-        });
+        holder.btnApprove.setOnClickListener(v -> changeStatus(holder, item, "APPROVED"));
+        holder.btnReject.setOnClickListener(v -> changeStatus(holder, item, "REJECTED"));
+        holder.btnClose.setOnClickListener(v -> changeStatus(holder, item, "CLOSED"));
+    }
 
-        holder.btnReject.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
-            if (pos != RecyclerView.NO_POSITION) {
-                item.setStatus("REJECTED");
-                notifyItemChanged(pos);
+    private void changeStatus(ViewHolder holder, Restaurant item, String status) {
+        if (status.equalsIgnoreCase(item.getStatus())) return;
+        setButtonsEnabled(holder, false);
+        DataRepository.updateRestaurantStatus(item.getRestaurantId(), status, new DataRepository.Callback<Void>() {
+            @Override
+            public void onSuccess(Void result) {
+                setButtonsEnabled(holder, true);
+                item.setStatus(status);
+                int pos = holder.getBindingAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
+                if (statusChangeListener != null) statusChangeListener.onStatusChanged();
             }
-        });
 
-        holder.btnClose.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
-            if (pos != RecyclerView.NO_POSITION) {
-                item.setStatus("CLOSED");
-                notifyItemChanged(pos);
+            @Override
+            public void onError(String message) {
+                setButtonsEnabled(holder, true);
+                Toast.makeText(holder.itemView.getContext(), message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private static void setButtonsEnabled(ViewHolder h, boolean enabled) {
+        h.btnApprove.setEnabled(enabled);
+        h.btnReject.setEnabled(enabled);
+        h.btnClose.setEnabled(enabled);
     }
 
     @Override

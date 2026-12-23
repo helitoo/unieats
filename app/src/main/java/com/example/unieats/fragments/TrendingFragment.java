@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,11 +18,20 @@ import com.example.unieats.activities.MainActivity;
 import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.FooterHelper;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.LocationHelper;
 
-import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public class TrendingFragment extends Fragment {
+
+    /** Most-reviewed first, then best rated. */
+    public static final Comparator<Restaurant> HOT_ORDER = (a, b) -> {
+        int c = Integer.compare(b.getReviewCount(), a.getReviewCount());
+        return c != 0 ? c : Double.compare(b.getRatingAvg(), a.getRatingAvg());
+    };
 
     private ImageView tvBack, tvHeaderSearchIcon;
     private RecyclerView rvHotRestaurants;
@@ -49,14 +59,20 @@ public class TrendingFragment extends Fragment {
     }
 
     private void setupHotRestaurants() {
-        List<Restaurant> hotList = new ArrayList<>();
-        hotList.add(new Restaurant("Cơm nhà Góc Sân Trường", "Khu Phố 6, Linh Trung, Thủ Đức", 4.8, 128, 25000, 45000, "500 m", "Giá sinh viên"));
-        hotList.add(new Restaurant("Bún bò Cô Ba", "Làng Đại Học, Thủ Đức", 4.7, 96, 30000, 45000, "800 m", "Được yêu thích"));
-        hotList.add(new Restaurant("Cơm nhà Góc Sân Trường", "Khu Phố 6, Linh Trung, Thủ Đức", 4.8, 128, 25000, 45000, "500 m", "Giá sinh viên"));
-        hotList.add(new Restaurant("Trà sữa Gong Cha", "Đường Võ Văn Ngân, Thủ Đức", 4.5, 210, 35000, 60000, "1.2 km", "Giảm 20%"));
+        DataRepository.getApprovedRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> list) {
+                if (!isAdded()) return;
+                LocationHelper.applyDistances(requireContext(), list);
+                Collections.sort(list, HOT_ORDER);
+                rvHotRestaurants.setAdapter(new RestaurantAdapter(list));
+            }
 
-        RestaurantAdapter adapter = new RestaurantAdapter(hotList);
-        rvHotRestaurants.setAdapter(adapter);
+            @Override
+            public void onError(String message) {
+                if (isAdded()) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void setupListeners() {
