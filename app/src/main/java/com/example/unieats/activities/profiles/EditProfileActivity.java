@@ -17,7 +17,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.unieats.R;
 import com.example.unieats.activities.auth.PasswordRestoreActivity;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 public class EditProfileActivity extends AppCompatActivity {
 
@@ -52,7 +52,7 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void loadProfileData() {
-        User u = MockData.getCurrentUser();
+        User u = DataRepository.getCachedUser();
         if (u != null) {
             etName.setText(u.getName());
             etEmail.setText(u.getEmail());
@@ -70,7 +70,6 @@ public class EditProfileActivity extends AppCompatActivity {
 
         btnSave.setOnClickListener(v -> {
             String newName = etName.getText().toString().trim();
-            String newEmail = etEmail.getText().toString().trim();
             String newPhone = etPhone.getText().toString().trim();
 
             if (newName.isEmpty()) {
@@ -78,15 +77,25 @@ public class EditProfileActivity extends AppCompatActivity {
                 return;
             }
 
-            User u = MockData.getCurrentUser();
-            if (u != null) {
-                u.setName(newName);
-                u.setEmail(newEmail);
-                u.setPhone(newPhone);
+            if (!newPhone.isEmpty() && !newPhone.matches("^0\\d{9,10}$")) {
+                etPhone.setError("Số điện thoại không hợp lệ (10–11 số, bắt đầu bằng 0)");
+                return;
             }
 
-            Toast.makeText(EditProfileActivity.this, "Cập nhật hồ sơ thành công!", Toast.LENGTH_SHORT).show();
-            finish();
+            btnSave.setEnabled(false);
+            DataRepository.updateProfile(newName, newPhone, new DataRepository.Callback<User>() {
+                @Override
+                public void onSuccess(User result) {
+                    Toast.makeText(EditProfileActivity.this, "Cập nhật hồ sơ thành công!", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
+
+                @Override
+                public void onError(String message) {
+                    btnSave.setEnabled(true);
+                    Toast.makeText(EditProfileActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+            });
         });
     }
 }

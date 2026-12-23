@@ -87,10 +87,7 @@ public class RestaurantAdapter extends RecyclerView.Adapter<RestaurantAdapter.Vi
         holder.itemView.setOnClickListener(v -> {
             Context context = v.getContext();
             Intent intent = new Intent(context, DetailRestaurantActivity.class);
-            intent.putExtra("EXTRA_RESTAURANT_NAME", item.getName());
-            intent.putExtra("EXTRA_RESTAURANT_ADDRESS", item.getAddress() != null ? item.getAddress() : "Làng Đại học");
-            intent.putExtra("EXTRA_RESTAURANT_RATING", item.getRatingAvg());
-            intent.putExtra("EXTRA_RESTAURANT_REVIEW_COUNT", item.getReviewCount());
+            intent.putExtra(DetailRestaurantActivity.EXTRA_RESTAURANT_ID, item.getRestaurantId());
             context.startActivity(intent);
         });
     }

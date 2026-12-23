@@ -1,0 +1,43 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[
+  uc/.style={ellipse, draw=MainColor, fill=MainColor!8, line width=0.8pt, minimum height=0.75cm, text width=4.4cm, align=center, font=\footnotesize, inner sep=1pt},
+  actor/.style={font=\small\bfseries, align=center},
+  link/.style={line width=0.6pt, draw=TextSoft}]
+\newcommand{\stick}[2]{%
+  \begin{scope}[shift={(#1)}, line width=0.9pt, draw=TextSoft]
+    \draw (0,0.55) circle (0.18); \draw (0,0.37) -- (0,-0.15); \draw (-0.3,0.2) -- (0.3,0.2);
+    \draw (0,-0.15) -- (-0.22,-0.5); \draw (0,-0.15) -- (0.22,-0.5);
+    \node[actor, below] at (0,-0.55) {#2};
+  \end{scope}}
+\draw[MainColor, line width=1pt, rounded corners=6pt] (-3.4,5.6) rectangle (9.4,-9.0);
+\node[font=\bfseries, text=MainColor] at (3.0,5.2) {Ứng dụng UniEats (Android)};
+
+\node[uc] (u1) at (0,4.2) {Đăng ký, đăng nhập, quên mật khẩu};
+\node[uc] (u2) at (0,2.85) {Xem trang chủ, quán gần tôi, xu hướng};
+\node[uc] (u3) at (0,1.5) {Tìm kiếm, lọc theo danh mục, giá, khoảng cách, giờ mở};
+\node[uc] (u4) at (0,0.15)   {Xem chi tiết quán, ảnh, chỉ đường};
+\node[uc] (u5) at (0,-1.2) {Lưu / bỏ lưu quán yêu thích};
+\node[uc] (u6) at (0,-2.55) {Viết, sửa, xóa đánh giá kèm ảnh};
+\node[uc] (u7) at (0,-3.9) {Thích đánh giá};
+\node[uc] (u8) at (0,-5.25) {Đóng góp quán mới (ảnh bìa, ảnh thực đơn)};
+\node[uc] (u9) at (0,-6.6) {Xem lịch sử, quán đã đóng góp, xóa quán của mình};
+\node[uc] (u10) at (0,-7.95) {Cập nhật hồ sơ cá nhân};
+
+\node[uc] (m1) at (6.2,0.9) {Duyệt / từ chối / đóng cửa quán};
+\node[uc] (m2) at (6.2,-0.6) {Xóa đánh giá vi phạm};
+\node[uc] (a1) at (6.2,-5.6) {Quản lý người dùng: tìm kiếm, khóa / mở khóa};
+\node[uc] (a2) at (6.2,-7.1) {Xem thống kê người dùng, quán ăn};
+
+\stick{-5.6,-1.8}{Người dùng\\(USER)}
+\stick{11.9,0}{Kiểm duyệt viên\\(MODERATOR)}
+\stick{11.9,-6.4}{Quản trị viên\\(ADMIN)}
+
+\foreach \u in {u1,u2,u3,u4,u5,u6,u7,u8,u9,u10} \draw[link] (-5.25,-1.6) -- (\u.west);
+\foreach \u in {m1,m2} \draw[link] (11.55,0.1) -- (\u.east);
+\foreach \u in {a1,a2} \draw[link] (11.55,-6.3) -- (\u.east);
+\draw[-{Triangle[open,length=3mm]}, line width=0.8pt, draw=TextSoft] (11.9,-5.55) -- node[lbl,right]{kế thừa} (11.9,-0.95);
+\draw[-{Triangle[open,length=3mm]}, line width=0.8pt, draw=TextSoft] (11.9,0.85) -- (11.9,6.2) -- node[lbl,above]{kế thừa: MODERATOR có mọi chức năng của USER} (-5.6,6.2) -- (-5.6,-0.95);
+\end{tikzpicture}
+\end{document}

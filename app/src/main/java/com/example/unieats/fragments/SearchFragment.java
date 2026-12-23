@@ -22,7 +22,8 @@ import com.example.unieats.activities.MainActivity;
 import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.FooterHelper;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.LocationHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,8 +39,8 @@ public class SearchFragment extends Fragment {
     private RecyclerView rvSearchResults;
 
     private RestaurantAdapter adapter;
-    private List<Restaurant> fullList;
-    private List<Restaurant> filteredList;
+    private final List<Restaurant> fullList = new ArrayList<>();
+    private final List<Restaurant> filteredList = new ArrayList<>();
     private boolean isAscending = true;
     private String initialQuery = "";
 
@@ -88,13 +89,25 @@ public class SearchFragment extends Fragment {
     }
 
     private void setupData() {
-        fullList = MockData.getRestaurants();
-
-        filteredList = new ArrayList<>(fullList);
         adapter = new RestaurantAdapter(filteredList);
         rvSearchResults.setAdapter(adapter);
-
         updateResultCount();
+
+        DataRepository.getApprovedRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> result) {
+                if (!isAdded()) return;
+                LocationHelper.applyDistances(requireContext(), result);
+                fullList.clear();
+                fullList.addAll(result);
+                filter(etSearchQuery.getText().toString());
+            }
+
+            @Override
+            public void onError(String message) {
+                if (isAdded()) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private String activeChipFilter = "";
@@ -189,11 +202,13 @@ public class SearchFragment extends Fragment {
                 if (chipLower.contains("giá tốt")) {
                     matchesChip = item.getPriceRangeMin() <= 35000;
                 } else if (chipLower.contains("đánh giá cao")) {
-                    matchesChip = item.getRatingAvg() >= 4.6;
-                } else if (chipLower.contains("gần tôi") || chipLower.contains("1 km")) {
-                    matchesChip = item.getDistance() != null && (item.getDistance().contains("m") || item.getDistance().contains("1.0"));
+                    matchesChip = item.getRatingAvg() >= 4.5;
+                } else if (chipLower.contains("1 km")) {
+                    matchesChip = item.getDistanceMeters() >= 0 && item.getDistanceMeters() <= 1000;
+                } else if (chipLower.contains("gần tôi")) {
+                    matchesChip = item.getDistanceMeters() >= 0 && item.getDistanceMeters() <= 3000;
                 } else if (chipLower.contains("đang mở")) {
-                    matchesChip = !"CLOSED".equalsIgnoreCase(item.getStatus());
+                    matchesChip = item.isOpenNow();
                 } else {
                     matchesChip = (item.getTag() != null && item.getTag().toLowerCase(Locale.getDefault()).contains(chipLower))
                             || (item.getName() != null && item.getName().toLowerCase(Locale.getDefault()).contains(chipLower));

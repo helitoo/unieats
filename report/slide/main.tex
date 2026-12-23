@@ -1,0 +1,454 @@
+% Biên dịch bằng XeLaTeX (hỗ trợ tiếng Việt):  latexmk -xelatex main.tex
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usefonttheme{structurebold}
+\usefonttheme[onlymath]{serif}
+
+\definecolor{MainColor}{HTML}{306AFF}
+\definecolor{TextSoft}{HTML}{4A5568}
+\definecolor{GoodGreen}{HTML}{1B7F4B}
+\definecolor{BadRed}{HTML}{C0392B}
+\usecolortheme[named=MainColor]{structure}
+\setbeamercolor{title}{fg=MainColor,bg=}
+\setbeamercolor{frametitle}{fg=MainColor,bg=}
+\setbeamercolor{block title}{fg=white,bg=MainColor}
+\setbeamercolor{block body}{bg=MainColor!6}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{navigation symbols}{}
+% Giao diện phẳng: bỏ bóng/hiệu ứng 3D của theme Madrid
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{itemize subitem}[circle]
+\setbeamertemplate{enumerate items}[circle]
+\setbeamertemplate{enumerate subitem}[circle]
+\setbeamertemplate{section in toc}[circle]
+\setbeamertemplate{subsection in toc}[square]
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{title page}[default][rounded=true,shadow=false]
+
+\usepackage{fontspec}
+\setsansfont{Arial}
+\setmainfont{Roboto}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic] % nạp theo tên tệp: Roboto chỉ có trong MiKTeX, không cài vào Windows
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{mathtools}
+\usepackage{dsfont}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,decorations.pathreplacing,patterns}
+\usepackage{pgfplots}
+\usepackage{multirow}
+\pgfplotsset{compat=1.18}
+\usepackage{multicol}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{etoolbox}
+% Căn đều hai bên mọi đoạn văn (Beamer mặc định căn trái): thân khung, danh sách, khối, cột.
+\apptocmd{\frame}{}{\justifying}{}
+\addtobeamertemplate{itemize/enumerate body begin}{}{\justifying}
+\addtobeamertemplate{itemize/enumerate subbody begin}{}{\justifying}
+\addtobeamertemplate{block begin}{}{\justifying}
+\addtobeamertemplate{block alerted begin}{}{\justifying}
+\addtobeamertemplate{block example begin}{}{\justifying}
+\AtBeginEnvironment{column}{\justifying}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\good}[1]{\textcolor{GoodGreen}{\textbf{#1}}}
+\newcommand{\bad}[1]{\textcolor{BadRed}{\textbf{#1}}}
+
+\newfontfamily\blackfont{Roboto-Black.otf}
+\newcommand{\textblack}[1]{{\blackfont #1}}
+
+% Kiểu ô dùng chung cho các biểu đồ dạng lưới (phạm vi dữ liệu, cửa sổ đánh giá).
+\tikzset{
+  cell/.style={minimum width=0.5cm, minimum height=0.36cm, inner sep=0pt, draw=white},
+  tr/.style={fill=MainColor!40}, pr/.style={fill=GoodGreen!70},
+  lg/.style={pattern=dots, pattern color=MainColor!70, draw=MainColor!25},
+  ho/.style={pattern=north east lines, pattern color=TextSoft!50, draw=TextSoft!30},
+  fc/.style={fill=TextSoft!8, draw=GoodGreen, dashed}, no/.style={fill=TextSoft!8}}
+
+% Chú giải cửa sổ đánh giá (dùng chung).
+\newcommand{\windowLegend}{%
+\begin{tikzpicture}[font=\tiny]
+  \node[cell,tr] at (0,0) {}; \node[anchor=west] at (0.2,0) {huấn luyện};
+  \node[cell,pr] at (2.6,0) {}; \node[anchor=west] at (2.8,0) {năm dự báo};
+  \node[cell,no] at (5.0,0) {}; \node[anchor=west] at (5.2,0) {năm sau, không dùng};
+  \node[cell,ho] at (0,-0.45) {}; \node[anchor=west] at (0.2,-0.45) {holdout 2024--2025, không dùng};
+  \node[cell,fc] at (5.0,-0.45) {}; \node[anchor=west] at (5.2,-0.45) {năm phát hành};
+\end{tikzpicture}}
+
+%------------------------------------------------------------
+%------------------------------------------------------------
+% Trang tiêu đề
+\title[Unieats - Tìm kiếm, đánh giá và đóng góp địa điểm ẩm thực]
+{\vspace*{0.85cm}\\\textblack{\small BÁO CÁO ĐỒ ÁN MÔN HỌC PHÁT TRIỂN ỨNG DỤNG TRÊN THIẾT BỊ DI ĐỘNG (NT118.R12)}\\[0.05cm]
+\textblack{\normalsize UNIEATS - ỨNG DỤNG TÌM KIẾM, ĐÁNH GIÁ VÀ ĐÓNG GÓP ĐỊA ĐIỂM ẨM THỰC DÀNH CHO SINH VIÊN}}
+
+\subtitle{}
+
+\newcommand{\memberlist}{\begin{tabular}{lll}
+1 & Cao Thái Bảo (Nhóm trưởng) & 24520145\\
+2 & Vũ Lê Minh Anh & 24520137\\
+3 & Trần Thị Phương Linh & 24520971\\
+4 & Võ Minh Quân & 24521459\\
+5 & Bùi Phan Giáng Trân & 24521808\\
+\end{tabular}}
+\author[Nhóm UniEats -- NT118.R12]
+{\footnotesize \textbf{Giảng viên hướng dẫn:} TS. Phan Xuân Thiện\\[0.1cm]
+\textbf{Sinh viên thực hiện:}\\[0.05cm]
+\scriptsize
+\texorpdfstring{\memberlist}{Nhóm UniEats}}
+
+\institute[UIT]
+
+\date[12/2026]{\footnotesize Tháng 12 năm 2026}
+
+%------------------------------------------------------------
+\AtBeginSection[]
+{
+  \begin{frame}
+    \frametitle{Nội dung}
+    \begin{columns}[T]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={5-7}]\end{columns}
+  \end{frame}
+}
+%------------------------------------------------------------
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{document}
+
+\setbeamertemplate{background canvas}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{images/FrontBackground.pdf}}
+\begin{frame}[plain]
+\titlepage
+\end{frame}
+
+\setbeamertemplate{background canvas}{%
+  \includegraphics[width=\paperwidth,height=\paperheight]{images/Background.pdf}}
+
+\begin{frame}
+\frametitle{Nội dung}
+\begin{columns}[T]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={5-7}]\end{columns}
+\end{frame}
+
+%=========================================================
+\section{Giới thiệu}
+%=========================================================
+
+\subsection{Bối cảnh}
+\begin{frame}
+\frametitle{Bối cảnh}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Sinh viên chọn quán ăn mỗi ngày}
+\begin{itemize}
+  \item Quanh Làng Đại học có rất nhiều quán nhỏ: cơm, bún, ăn vặt, trà sữa, lẩu.
+  \item Thông tin \textbf{giá, giờ mở cửa, ảnh thực đơn} phân tán trên mạng xã hội, ít được cập nhật.
+  \item Ứng dụng giao đồ ăn tập trung vào \textbf{giao hàng}, không phục vụ việc tìm quán ăn tại chỗ theo ngân sách.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Cộng đồng cần một nơi chung}
+\begin{itemize}
+  \item Chia sẻ \textbf{đánh giá kèm ảnh thực tế}.
+  \item \textbf{Đóng góp quán mới} chưa có trên hệ thống.
+  \item Cần \textbf{kiểm duyệt} để dữ liệu đáng tin.
+  \item[$\Rightarrow$] \textbf{UniEats}: ứng dụng Android tìm kiếm, đánh giá, đóng góp quán ăn, dữ liệu đồng bộ trên đám mây.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\subsection{Mục tiêu}
+\begin{frame}
+\frametitle{Mục tiêu}
+\begin{enumerate}
+  \item Xây dựng ứng dụng \textbf{Android native (Java)} với 4 tab: Trang chủ, Tìm kiếm, Xu hướng, Hồ sơ.
+  \item Toàn bộ dữ liệu nằm trên đám mây, \textbf{không có chức năng giả lập (mock) hay chỉ chạy cục bộ}:
+\begin{itemize}
+  \item \textbf{Firebase Authentication}: đăng ký, đăng nhập, đặt lại mật khẩu.
+  \item \textbf{Cloud Firestore}: người dùng, quán ăn, đánh giá, đóng góp, quán đã lưu.
+  \item \textbf{Cloudinary}: lưu trữ và phân phối ảnh (ảnh bìa, ảnh thực đơn, ảnh đánh giá).
+\end{itemize}
+  \item Hiện thực luồng nghiệp vụ chính: \textbf{đóng góp quán $\to$ kiểm duyệt $\to$ công khai $\to$ đánh giá}.
+  \item Phân quyền 3 vai trò \code{USER}, \code{MODERATOR}, \code{ADMIN}, bảo vệ bằng \textbf{Firestore Security Rules}.
+\end{enumerate}
+\end{frame}
+
+\subsection{Phạm vi}
+\begin{frame}
+\frametitle{Phạm vi}
+\begin{itemize}
+  \item \textbf{Nền tảng:} Android 7.0 (API 24) đến Android 16 (API 36), ngôn ngữ Java 11.
+  \item \textbf{Đối tượng:} sinh viên (người dùng), kiểm duyệt viên, quản trị viên.
+  \item \textbf{Trong phạm vi:} tìm kiếm, lọc, xem chi tiết, chỉ đường, đánh giá, lưu quán, đóng góp, kiểm duyệt quán, quản lý người dùng.
+  \item \textbf{Ngoài phạm vi:} đặt món, giao hàng, thanh toán trực tuyến, đăng nhập mạng xã hội.
+  \item \textbf{Dữ liệu mẫu:} 8 quán quanh Làng Đại học Thủ Đức, 5 danh mục, 7 đánh giá, 3 tài khoản; nạp bằng script \code{tools/seed/seed\_firestore.py}.
+\end{itemize}
+\end{frame}
+
+%=========================================================
+\section{Phân tích yêu cầu}
+%=========================================================
+
+\begin{frame}
+\frametitle{Tác nhân và use case}
+\centering
+\includegraphics[height=0.82\textheight]{images/usecase.pdf}
+\end{frame}
+
+\begin{frame}
+\frametitle{Yêu cầu chức năng}
+\footnotesize
+\begin{tabular}{L{2.6cm}L{8.6cm}L{2.4cm}}
+\toprule
+Phân hệ & Chức năng & Dịch vụ\\
+\midrule
+Xác thực & Đăng ký, đăng nhập email/mật khẩu, quên mật khẩu (email đặt lại), tài khoản bị khóa tự đăng xuất & Firebase Auth\\
+Khám phá & Danh mục, quán gần tôi (theo GPS), quán nổi bật, xu hướng & Firestore\\
+Tìm kiếm & Từ khóa (tên, địa chỉ, danh mục); lọc giá tốt, đánh giá cao, gần tôi, $\le$ 1 km, đang mở; sắp xếp theo giá & Firestore\\
+Chi tiết quán & Ảnh bìa, ảnh thực đơn, giờ mở cửa, khoảng giá, chỉ đường Google Maps & Cloudinary\\
+Đánh giá & Viết, sửa, xóa (1--5 sao, $\le$ 3 ảnh), thích đánh giá, chia sẻ & Firestore, Cloudinary\\
+Đóng góp & Gửi quán mới: 1 ảnh bìa, $\le$ 5 ảnh thực đơn, tự lấy tọa độ từ địa chỉ & Firestore, Cloudinary\\
+Kiểm duyệt & Duyệt, từ chối, đóng cửa quán; xóa đánh giá vi phạm & Firestore\\
+Quản trị & Tìm kiếm người dùng, khóa / mở khóa, thống kê & Firestore\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}
+\frametitle{Yêu cầu phi chức năng}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Bảo mật}
+\begin{itemize}\small
+  \item Không lưu mật khẩu trong CSDL: Firebase Auth quản lý.
+  \item \textbf{API secret Cloudinary không nằm trong APK}: dùng upload preset \textit{unsigned}, chỉ nhận ảnh, thư mục \code{unieats/}.
+  \item Phân quyền kiểm tra ở \textbf{server} (Security Rules), không chỉ ẩn nút trên giao diện.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Toàn vẹn và trải nghiệm}
+\begin{itemize}\small
+  \item Điểm trung bình cập nhật trong \textbf{transaction}; tạo quán + đóng góp trong một \textbf{WriteBatch}.
+  \item Kiểm tra dữ liệu ở cả client (email, giá, giờ) và server (rating 1--5, độ dài).
+  \item Thông báo lỗi tiếng Việt; Firestore cache offline mặc định.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%=========================================================
+\section{Thiết kế hệ thống}
+%=========================================================
+
+\begin{frame}
+\frametitle{Kiến trúc hệ thống}
+\centering
+\includegraphics[height=0.74\textheight]{images/architecture.pdf}
+
+\vspace{0.1cm}
+\raggedright\small
+Mọi màn hình gọi \code{DataRepository} (thay cho lớp \code{MockData} cũ); kết quả trả về qua \code{Callback} trên luồng chính.
+\end{frame}
+
+\begin{frame}
+\frametitle{Lược đồ cơ sở dữ liệu (ERD)}
+\centering
+\includegraphics[height=0.85\textheight]{images/erd.pdf}
+\end{frame}
+
+\begin{frame}
+\frametitle{Ánh xạ lược đồ sang Cloud Firestore}
+\begin{columns}[T]
+\begin{column}{0.6\textwidth}
+\centering
+\includegraphics[width=\textwidth]{images/firestore.pdf}
+\end{column}
+\begin{column}{0.37\textwidth}
+\small
+\begin{itemize}
+  \item Bảng $\to$ \textbf{collection}, dòng $\to$ \textbf{document}.
+  \item Quan hệ 1--N phụ thuộc (\code{menus}, \code{saved\_restaurants}) $\to$ \textbf{subcollection}.
+  \item \code{review\_photos} $\to$ mảng nhúng trong \code{reviews}.
+  \item \code{restaurant\_categories} $\to$ mảng \code{categoryIds}.
+  \item Phi chuẩn hóa \code{userName}, \code{restaurantName} trong review để hiển thị lịch sử không cần join.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+%=========================================================
+\section{Luồng nghiệp vụ}
+%=========================================================
+
+\begin{frame}
+\frametitle{Đóng góp và kiểm duyệt quán ăn}
+\centering
+\includegraphics[height=0.85\textheight]{images/activity_contribution.pdf}
+\end{frame}
+
+\begin{frame}
+\frametitle{Vòng đời trạng thái quán ăn}
+\centering
+\includegraphics[width=0.92\textwidth]{images/state_restaurant.pdf}
+
+\vspace{0.3cm}
+\raggedright\small
+\begin{itemize}
+  \item Truy vấn công khai: \code{whereEqualTo("status", "APPROVED")}.
+  \item Kiểm duyệt viên mở hàng chờ \code{PENDING} mặc định; thống kê tổng, chờ, đã duyệt, từ chối.
+\end{itemize}
+\end{frame}
+
+\begin{frame}
+\frametitle{Viết đánh giá: upload ảnh và transaction}
+\centering
+\includegraphics[height=0.84\textheight]{images/sequence_review.pdf}
+\end{frame}
+
+%=========================================================
+\section{Cài đặt}
+%=========================================================
+
+\begin{frame}
+\frametitle{Công nghệ sử dụng}
+\footnotesize
+\begin{tabular}{L{3.2cm}L{4.4cm}L{6.2cm}}
+\toprule
+Thành phần & Công nghệ & Vai trò\\
+\midrule
+Ngôn ngữ, IDE & Java 11, Android Studio, Gradle (AGP 9) & Ứng dụng native, minSdk 24, targetSdk 36\\
+Giao diện & XML layout, Fragment, RecyclerView, Material & 4 tab, Vector Drawable (Heroicons, Lucide)\\
+Xác thực & Firebase Authentication (BoM 33.9) & Email/mật khẩu, đặt lại mật khẩu\\
+Cơ sở dữ liệu & Cloud Firestore & Collection, transaction, batch, Security Rules\\
+Ảnh & Cloudinary Android SDK 3.1.3, Glide 4.16 & Upload unsigned, CDN, tải và cache ảnh\\
+Vị trí & LocationManager, Geocoder & Khoảng cách, tọa độ từ địa chỉ\\
+Bản đồ & Intent Google Maps & Chỉ đường đến quán\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+
+\begin{frame}
+\frametitle{Firestore Security Rules}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\footnotesize
+\begin{tabular}{L{2.1cm}L{4.3cm}}
+\toprule
+Collection & Quy tắc chính\\
+\midrule
+\code{users} & Tự đăng ký chỉ với \code{role = USER}; không tự sửa \code{role}, \code{active}; ADMIN chỉ đổi \code{active}\\
+\code{restaurants} & Công khai khi APPROVED/CLOSED; tạo mới phải PENDING, rating 0; MOD đổi trạng thái\\
+\code{reviews} & Tác giả = người đăng nhập; rating 1--5; $\le$ 1000 ký tự; $\le$ 3 ảnh\\
+\code{contributions} & Chỉ chủ sở hữu và MOD đọc được\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{Ví dụ: tự đăng ký}
+\scriptsize
+\texttt{allow create: if signedIn()\\
+\ \ \&\& uid() == userId\\
+\ \ \&\& request.resource.data.role == 'USER'\\
+\ \ \&\& request.resource.data.active == true;}
+\end{block}
+\small Tài khoản bị khóa (\code{active = false}) không ghi được dữ liệu, và bị đăng xuất khi mở app.
+\end{column}
+\end{columns}
+\end{frame}
+
+%=========================================================
+\section{Kiểm thử và kết quả}
+%=========================================================
+
+\begin{frame}
+\frametitle{Kiểm thử}
+\footnotesize
+\begin{tabular}{L{4.2cm}L{6.6cm}L{2.4cm}}
+\toprule
+Hạng mục & Cách kiểm tra & Kết quả\\
+\midrule
+Biên dịch & \code{./gradlew assembleDebug} & \good{Thành công}\\
+Unit test & \code{RatingAndHoursTest}: thêm, sửa, xóa đánh giá giữ đúng điểm trung bình; làm tròn 1 chữ số & \good{Đạt}\\
+Firebase Auth & Đăng ký, đăng nhập, xóa tài khoản thử qua REST API & \good{Đạt}\\
+Firestore & Truy vấn \code{status = APPROVED} trả về 5 quán, rating khớp số đánh giá & \good{Đạt}\\
+Cloudinary & Upload 19 ảnh qua preset unsigned & \good{Đạt}\\
+Không còn mock & \code{grep MockData} trên mã nguồn: 0 kết quả & \good{Đạt}\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.3cm}
+\raggedright\small
+Chưa kiểm thử tự động trên thiết bị (instrumented test); luồng giao diện cần kiểm thủ công theo kịch bản demo.
+\end{frame}
+
+\begin{frame}
+\frametitle{Kết quả đạt được}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}\small
+  \item 14 Activity và 4 Fragment chạy trên dữ liệu đám mây.
+  \item 6 collection Firestore theo lược đồ quan hệ đã thiết kế.
+  \item Luồng đóng góp $\to$ kiểm duyệt $\to$ công khai $\to$ đánh giá chạy đầu--cuối.
+  \item Phân quyền 3 vai trò ở cả giao diện và server.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Tài khoản demo}
+\small
+\begin{tabular}{ll}
+\code{admin@unieats.app} & ADMIN\\
+\code{user@unieats.app} & USER\\
+\code{user2@unieats.app} & USER\\
+\end{tabular}
+
+\vspace{0.1cm}
+Mật khẩu: \code{UniEats@2026}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+%=========================================================
+\section{Kết luận}
+%=========================================================
+
+\subsection{Hạn chế}
+\begin{frame}
+\frametitle{Hạn chế}
+\begin{itemize}\small
+  \item Điểm trung bình được tính ở client trong transaction; rule cho phép người dùng đã đăng nhập sửa \code{ratingAvg}, \code{reviewCount}. Nên chuyển sang Cloud Functions (cần gói Blaze).
+  \item Tìm kiếm lọc ở client sau khi tải toàn bộ quán đã duyệt: ổn với vài trăm quán, chưa phù hợp quy mô lớn (cần Algolia hoặc chỉ mục toàn văn).
+  \item Chưa có đăng nhập Google/Facebook, chưa đổi email trong ứng dụng.
+  \item Ảnh bị xóa khỏi Firestore vẫn còn trên Cloudinary (upload unsigned không xóa được từ client).
+  \item Chưa có instrumented test cho giao diện.
+\end{itemize}
+\end{frame}
+
+\subsection{Hướng phát triển}
+\begin{frame}
+\frametitle{Hướng phát triển}
+\begin{itemize}\small
+  \item Cloud Functions: tính điểm trung bình, dọn ảnh Cloudinary, gửi thông báo khi quán được duyệt.
+  \item Firebase Cloud Messaging: thông báo đẩy cho người đóng góp và kiểm duyệt viên.
+  \item Truy vấn địa lý (geohash) để lọc quán gần ở phía server.
+  \item Đăng nhập Google, gợi ý quán theo lịch sử đánh giá.
+  \item Bổ sung kiểm thử giao diện bằng Espresso và Firebase Emulator Suite.
+\end{itemize}
+\end{frame}
+
+\setbeamertemplate{footline}{}
+\begin{frame}
+    \centering
+    \textcolor{MainColor}{\textblack{\Huge{CẢM ƠN THẦY VÀ CÁC BẠN\\ĐÃ LẮNG NGHE}}}\\
+\end{frame}
+
+\end{document}

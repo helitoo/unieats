@@ -17,8 +17,9 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class SavedRestaurantsActivity extends AppCompatActivity {
@@ -26,7 +27,7 @@ public class SavedRestaurantsActivity extends AppCompatActivity {
     private ImageView tvBack;
     private RecyclerView rvSavedRestaurants;
     private RestaurantAdapter adapter;
-    private List<Restaurant> savedList;
+    private final List<Restaurant> savedList = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,12 +43,13 @@ public class SavedRestaurantsActivity extends AppCompatActivity {
         initViews();
         setupSavedList();
         setupListeners();
+        rvSavedRestaurants.setAdapter(adapter);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        setupSavedList();
+        loadSaved();
     }
 
     private void initViews() {
@@ -58,19 +60,39 @@ public class SavedRestaurantsActivity extends AppCompatActivity {
     }
 
     private void setupSavedList() {
-        savedList = MockData.getSavedRestaurants();
+        adapter = new RestaurantAdapter(savedList, (restaurant, position) ->
+                DataRepository.setSaved(restaurant.getRestaurantId(), false, new DataRepository.Callback<Void>() {
+                    @Override
+                    public void onSuccess(Void result) {
+                        int pos = savedList.indexOf(restaurant);
+                        if (pos >= 0) {
+                            savedList.remove(pos);
+                            adapter.notifyItemRemoved(pos);
+                        }
+                        Toast.makeText(SavedRestaurantsActivity.this, String.format("Đã hủy lưu \"%s\"", restaurant.getName()), Toast.LENGTH_SHORT).show();
+                    }
 
-        adapter = new RestaurantAdapter(savedList, (restaurant, position) -> {
-            MockData.toggleSaveRestaurant(restaurant);
-            if (position >= 0 && position < savedList.size()) {
-                adapter.notifyItemRemoved(position);
-                adapter.notifyItemRangeChanged(position, savedList.size());
-            } else {
+                    @Override
+                    public void onError(String message) {
+                        Toast.makeText(SavedRestaurantsActivity.this, message, Toast.LENGTH_SHORT).show();
+                    }
+                }));
+    }
+
+    private void loadSaved() {
+        DataRepository.getSavedRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> list) {
+                savedList.clear();
+                savedList.addAll(list);
                 adapter.notifyDataSetChanged();
             }
-            Toast.makeText(SavedRestaurantsActivity.this, String.format("Đã hủy lưu \"%s\"", restaurant.getName()), Toast.LENGTH_SHORT).show();
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(SavedRestaurantsActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
         });
-        rvSavedRestaurants.setAdapter(adapter);
     }
 
     private void setupListeners() {

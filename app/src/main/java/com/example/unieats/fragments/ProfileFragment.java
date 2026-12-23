@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,11 +22,11 @@ import com.example.unieats.activities.profiles.MyRestaurantActivity;
 import com.example.unieats.activities.profiles.SavedRestaurantsActivity;
 import com.example.unieats.entities.User;
 import com.example.unieats.helpers.AuthManager;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 public class ProfileFragment extends Fragment {
 
-    private TextView tvUserName, tvUserRole;
+    private TextView tvUserName, tvUserRole, tvAvatar;
     private View cvEditProfile, cvHistory, cvSavedRestaurants, cvMyRestaurants;
     private View llManagementSection, cvManageUsers, cvManageRestaurants;
     private Button btnLogout;
@@ -41,13 +42,13 @@ public class ProfileFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         initViews(view);
-        loadUserData();
         setupListeners();
     }
 
     private void initViews(View view) {
         tvUserName = view.findViewById(R.id.tvUserName);
         tvUserRole = view.findViewById(R.id.tvUserRole);
+        tvAvatar = view.findViewById(R.id.tvAvatar);
         cvEditProfile = view.findViewById(R.id.cvEditProfile);
         cvHistory = view.findViewById(R.id.cvHistory);
         cvSavedRestaurants = view.findViewById(R.id.cvSavedRestaurants);
@@ -67,27 +68,34 @@ public class ProfileFragment extends Fragment {
     }
 
     private void loadUserData() {
-        currentUser = MockData.getCurrentUser();
-        if (currentUser != null) {
-            tvUserName.setText(String.format("Xin chào, %s!", currentUser.getName()));
-            String rawRole = currentUser.getRole();
-            String displayRole = (rawRole != null && rawRole.toUpperCase().contains("ADMIN")) ? "Quản trị viên" : "Người dùng";
-            tvUserRole.setText(displayRole);
-            applyRolePermissions(currentUser.getRole());
-        }
+        // Re-read from Firestore so role/name changes made elsewhere show up.
+        DataRepository.loadCurrentUser(new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                if (!isAdded()) return;
+                currentUser = user;
+                String name = user.getName() != null && !user.getName().isEmpty() ? user.getName() : "Người dùng";
+                tvUserName.setText(String.format("Xin chào, %s!", name));
+                tvAvatar.setText(name.substring(0, 1).toUpperCase());
+                String role = user.isAdmin() ? "Quản trị viên" : user.isModerator() ? "Kiểm duyệt viên" : "Người dùng";
+                tvUserRole.setText(role);
+                applyRolePermissions(user);
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                AuthManager.logout(requireActivity());
+            }
+        });
     }
 
-    private void applyRolePermissions(String role) {
-        if (role == null) role = "";
-        String upperRole = role.toUpperCase();
-
-        if (upperRole.contains("ADMIN")) {
-            llManagementSection.setVisibility(View.VISIBLE);
-            cvManageUsers.setVisibility(View.VISIBLE);
-            cvManageRestaurants.setVisibility(View.VISIBLE);
-        } else {
-            llManagementSection.setVisibility(View.GONE);
-        }
+    private void applyRolePermissions(User user) {
+        // MODERATOR moderates restaurants; only ADMIN manages users.
+        llManagementSection.setVisibility(user.isModerator() ? View.VISIBLE : View.GONE);
+        cvManageRestaurants.setVisibility(user.isModerator() ? View.VISIBLE : View.GONE);
+        cvManageUsers.setVisibility(user.isAdmin() ? View.VISIBLE : View.GONE);
     }
 
     private void setupListeners() {

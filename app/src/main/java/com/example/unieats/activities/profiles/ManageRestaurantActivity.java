@@ -3,6 +3,7 @@ package com.example.unieats.activities.profiles;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
+ýimport android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,7 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ManageRestaurantAdapter;
 import com.example.unieats.entities.Restaurant;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -66,15 +67,22 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     }
 
     private void setupRestaurantList() {
-        fullList.clear();
-        fullList.addAll(MockData.getRestaurants());
-
-        filteredList.clear();
-        filteredList.addAll(fullList);
         adapter = new ManageRestaurantAdapter(filteredList, this::updateStatistics);
         rvManageRestaurants.setAdapter(adapter);
+        DataRepository.getAllRestaurants(new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> result) {
+                fullList.clear();
+                fullList.addAll(result);
+                filterByStatus("PENDING", chipPending); // moderation queue first
+                updateStatistics();
+            }
 
-        updateStatistics();
+            @Override
+            public void onError(String message) {
+                Toast.makeText(ManageRestaurantActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void updateStatistics() {

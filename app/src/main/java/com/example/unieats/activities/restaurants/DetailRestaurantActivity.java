@@ -20,22 +20,27 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.RestaurantImageAdapter;
 import com.example.unieats.entities.Restaurant;
+import com.example.unieats.helpers.DataRepository;
 import com.example.unieats.helpers.FooterHelper;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.ImageHelper;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.text.DecimalFormat;
 import java.util.Locale;
 
 public class DetailRestaurantActivity extends AppCompatActivity {
 
+    public static final String EXTRA_RESTAURANT_ID = "EXTRA_RESTAURANT_ID";
+
     private ImageView tvBack, tvBookmark, ivCover;
-    private TextView tvDetailName, tvDetailAddress, tvRatingScore, tvReviewCountText, tvPhotosCount;
+    private TextView tvDetailName, tvDetailAddress, tvDetailOpeningTime, tvDetailPriceRange;
+    private TextView tvRatingScore, tvReviewCountText, tvPhotosCount;
     private View cvRatingCard, llWriteReviewPrompt;
     private Button btnSubmitReview, btnDirections;
     private RecyclerView rvAttachedPhotos;
-    private String restaurantName;
+
+    private String restaurantId;
     private Restaurant currentRestaurant;
+    private boolean isSaved = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,12 +53,22 @@ public class DetailRestaurantActivity extends AppCompatActivity {
             return insets;
         });
 
+        restaurantId = getIntent().getStringExtra(EXTRA_RESTAURANT_ID);
+        if (restaurantId == null || restaurantId.isEmpty()) {
+            Toast.makeText(this, "Không tìm thấy quán ăn", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         initViews();
-        readIntentData();
-        setupFooter();
-        com.example.unieats.helpers.ImageHelper.loadDrawable(ivCover, currentRestaurant != null ? currentRestaurant.getCoverImageUrl() : null);
-        setupAttachedPhotos();
+        FooterHelper.setupFooter(this, FooterHelper.Tab.HOME);
         setupListeners();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (restaurantId != null) loadRestaurant(); // rating changes after writing a review
     }
 
     private void initViews() {
@@ -62,6 +77,8 @@ public class DetailRestaurantActivity extends AppCompatActivity {
         tvBookmark = findViewById(R.id.tvBookmark);
         tvDetailName = findViewById(R.id.tvDetailName);
         tvDetailAddress = findViewById(R.id.tvDetailAddress);
+        tvDetailOpeningTime = findViewById(R.id.tvDetailOpeningTime);
+        tvDetailPriceRange = findViewById(R.id.tvDetailPriceRange);
         tvRatingScore = findViewById(R.id.tvRatingScore);
         tvReviewCountText = findViewById(R.id.tvReviewCountText);
         tvPhotosCount = findViewById(R.id.tvPhotosCount);
@@ -74,118 +91,119 @@ public class DetailRestaurantActivity extends AppCompatActivity {
         rvAttachedPhotos.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
     }
 
-    private void readIntentData() {
-        restaurantName = getIntent().getStringExtra("EXTRA_RESTAURANT_NAME");
-        if (restaurantName == null || restaurantName.isEmpty()) {
-            restaurantName = "Cơm Tấm Nhà Mình";
-        }
-        tvDetailName.setText(restaurantName);
-
-        String address = getIntent().getStringExtra("EXTRA_RESTAURANT_ADDRESS");
-        if (address != null && !address.isEmpty()) {
-            tvDetailAddress.setText(String.format("Địa chỉ: %s", address));
-        }
-
-        double rating = getIntent().getDoubleExtra("EXTRA_RESTAURANT_RATING", 4.8);
-        tvRatingScore.setText(String.format(Locale.getDefault(), "%.1f", rating));
-
-        int reviewCount = getIntent().getIntExtra("EXTRA_RESTAURANT_REVIEW_COUNT", 120);
-        tvReviewCountText.setText(String.format(Locale.getDefault(), "%d+ Đánh giá", reviewCount));
-
-        // Find match in MockData
-        for (Restaurant r : MockData.getRestaurants()) {
-            if (r.getName().equalsIgnoreCase(restaurantName)) {
+    private void loadRestaurant() {
+        DataRepository.getRestaurant(restaurantId, new DataRepository.Callback<Restaurant>() {
+            @Override
+            public void onSuccess(Restaurant r) {
                 currentRestaurant = r;
-                break;
+                bindRestaurant(r);
             }
-        }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(DetailRestaurantActivity.this, message, Toast.LENGTH_SHORT).show();
+                finish();
+            }
+        });
+
+        DataRepository.isSaved(restaurantId, new DataRepository.Callback<Boolean>() {
+            @Override
+            public void onSuccess(Boolean saved) {
+                isSaved = saved;
+                updateBookmarkIcon();
+            }
+
+            @Override
+            public void onError(String message) {
+            }
+        });
     }
 
-    private void setupFooter() {
-        FooterHelper.setupFooter(this, FooterHelper.Tab.HOME);
-    }
-
-    private void setupAttachedPhotos() {
-        List<String> photosList;
-        if (currentRestaurant != null && !currentRestaurant.getAttachedPhotos().isEmpty()) {
-            photosList = currentRestaurant.getAttachedPhotos();
+    private void bindRestaurant(Restaurant r) {
+        tvDetailName.setText(r.getName());
+        tvDetailAddress.setText(String.format("Địa chỉ: %s", r.getAddress() != null ? r.getAddress() : "Chưa cập nhật"));
+        if (r.getOpeningTime() != null && r.getClosingTime() != null) {
+            tvDetailOpeningTime.setText(String.format("Giờ mở cửa: %s - %s · %s", r.getOpeningTime(), r.getClosingTime(),
+                    r.isOpenNow() ? "Đang mở" : "Đã đóng"));
         } else {
-            photosList = new ArrayList<>();
-            photosList.add("photo_menu_1");
-            photosList.add("photo_menu_2");
-            photosList.add("photo_space_1");
+            tvDetailOpeningTime.setText("Giờ mở cửa: Chưa cập nhật");
         }
+        DecimalFormat df = new DecimalFormat("#,###");
+        tvDetailPriceRange.setText(String.format("Giá: %s - %s đ", df.format(r.getPriceRangeMin()), df.format(r.getPriceRangeMax())));
+        tvRatingScore.setText(String.format(Locale.getDefault(), "%.1f", r.getRatingAvg()));
+        tvReviewCountText.setText(String.format(Locale.getDefault(), "%d Đánh giá", r.getReviewCount()));
+        ImageHelper.loadDrawable(ivCover, r.getCoverImageUrl());
 
-        if (tvPhotosCount != null) {
-            tvPhotosCount.setText(String.format(Locale.getDefault(), "%d ảnh đính kèm", photosList.size()));
-        }
+        tvPhotosCount.setText(String.format(Locale.getDefault(), "%d ảnh đính kèm", r.getAttachedPhotos().size()));
+        rvAttachedPhotos.setAdapter(new RestaurantImageAdapter(r.getAttachedPhotos()));
 
-        RestaurantImageAdapter adapter = new RestaurantImageAdapter(photosList);
-        rvAttachedPhotos.setAdapter(adapter);
+        // Reviews only make sense on published restaurants.
+        boolean approved = "APPROVED".equalsIgnoreCase(r.getStatus());
+        llWriteReviewPrompt.setVisibility(approved ? View.VISIBLE : View.GONE);
+        btnSubmitReview.setVisibility(approved ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateBookmarkIcon() {
+        tvBookmark.setImageResource(isSaved ? R.drawable.ic_bookmark_filled : R.drawable.ic_bookmark);
     }
 
     private void setupListeners() {
         tvBack.setOnClickListener(v -> finish());
 
         tvBookmark.setOnClickListener(v -> {
-            String address = tvDetailAddress.getText().toString().replace("Địa chỉ: ", "").trim();
-            Restaurant currentRest = null;
-            for (Restaurant r : MockData.getRestaurants()) {
-                if (r.getName().equalsIgnoreCase(restaurantName)) {
-                    currentRest = r;
-                    break;
+            boolean target = !isSaved;
+            tvBookmark.setEnabled(false);
+            DataRepository.setSaved(restaurantId, target, new DataRepository.Callback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                    tvBookmark.setEnabled(true);
+                    isSaved = target;
+                    updateBookmarkIcon();
+                    Toast.makeText(DetailRestaurantActivity.this, target ? "Đã lưu quán ăn thành công" : "Đã hủy lưu quán ăn", Toast.LENGTH_SHORT).show();
                 }
-            }
 
-            if (currentRest == null) {
-                currentRest = new Restaurant(restaurantName, address, 4.8, 120, 25000, 50000, "500 m", "Đã lưu");
-                MockData.addRestaurant(currentRest);
-            }
-
-            boolean wasSaved = MockData.isRestaurantSaved(currentRest);
-            MockData.toggleSaveRestaurant(currentRest);
-
-            if (wasSaved) {
-                Toast.makeText(DetailRestaurantActivity.this, "Đã hủy lưu quán ăn", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(DetailRestaurantActivity.this, "Đã lưu quán ăn thành công", Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        if (btnDirections != null) {
-            btnDirections.setOnClickListener(v -> {
-                String fullAddressText = tvDetailAddress.getText().toString();
-                String address = fullAddressText.replace("Địa chỉ: ", "").trim();
-                String query = address.isEmpty() ? restaurantName : address;
-
-                Uri gmmIntentUri = Uri.parse("geo:0,0?q=" + Uri.encode(query));
-                Intent mapIntent = new Intent(Intent.ACTION_VIEW, gmmIntentUri);
-                mapIntent.setPackage("com.google.android.apps.maps");
-
-                try {
-                    startActivity(mapIntent);
-                } catch (Exception e) {
-                    Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query)));
-                    startActivity(browserIntent);
+                @Override
+                public void onError(String message) {
+                    tvBookmark.setEnabled(true);
+                    Toast.makeText(DetailRestaurantActivity.this, message, Toast.LENGTH_SHORT).show();
                 }
             });
-        }
+        });
 
-        // Click on rating card -> ReviewActivity
+        btnDirections.setOnClickListener(v -> openDirections());
+
         cvRatingCard.setOnClickListener(v -> {
+            if (currentRestaurant == null) return;
             Intent intent = new Intent(DetailRestaurantActivity.this, ReviewActivity.class);
-            intent.putExtra("EXTRA_RESTAURANT_NAME", restaurantName);
+            intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
+            intent.putExtra("EXTRA_RESTAURANT_NAME", currentRestaurant.getName());
             startActivity(intent);
         });
 
-        // Click on write review -> WriteReviewActivity
         View.OnClickListener goToWriteReview = v -> {
+            if (currentRestaurant == null) return;
             Intent intent = new Intent(DetailRestaurantActivity.this, WriteReviewActivity.class);
-            intent.putExtra("EXTRA_RESTAURANT_NAME", restaurantName);
+            intent.putExtra(EXTRA_RESTAURANT_ID, restaurantId);
             startActivity(intent);
         };
-
         llWriteReviewPrompt.setOnClickListener(goToWriteReview);
         btnSubmitReview.setOnClickListener(goToWriteReview);
+    }
+
+    private void openDirections() {
+        if (currentRestaurant == null) return;
+        Restaurant r = currentRestaurant;
+        String destination = (r.getLatitude() != null && r.getLongitude() != null)
+                ? r.getLatitude() + "," + r.getLongitude()
+                : (r.getAddress() != null ? r.getAddress() : r.getName());
+
+        Intent mapIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(destination)));
+        mapIntent.setPackage("com.google.android.apps.maps");
+        try {
+            startActivity(mapIntent);
+        } catch (Exception e) {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + Uri.encode(destination))));
+        }
     }
 }

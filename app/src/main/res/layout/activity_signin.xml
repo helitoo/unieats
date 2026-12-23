@@ -50,7 +50,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:layout_marginBottom="6dp"
-            android:text="Email hoặc số điện thoại"
+            android:text="Email"
             android:textColor="@color/dark_700"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -60,7 +60,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:background="@drawable/bg_input_field"
-            android:hint="Nhập email/SĐT"
+            android:hint="Nhập email"
             android:inputType="textEmailAddress"
             android:paddingHorizontal="14dp"
             android:singleLine="true"
@@ -136,49 +136,13 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <!-- Divider -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="16dp"
-            android:gravity="center"
-            android:text="HOẶC ĐĂNG NHẬP VỚI"
-            android:textColor="#9CA3AF"
-            android:textSize="12sp" />
-
-        <!-- Google button -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnGoogle"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_button_google"
-            android:text="Tiếp tục với Google"
-            android:textAllCaps="false"
-            android:textColor="@color/orange_500"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <!-- Facebook button -->
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnFacebook"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="32dp"
-            android:background="@drawable/bg_button_facebook"
-            android:text="Tiếp tục với Facebook"
-            android:textAllCaps="false"
-            android:textColor="@color/neutral_900"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
         <!-- Sign up prompt -->
         <TextView
             android:id="@+id/tvSignUpPrompt"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
+            android:layout_marginTop="24dp"
             android:layout_marginBottom="16dp"
             android:text="Chưa có tài khoản?  Đăng ký"
             android:textColor="@color/orange_500"

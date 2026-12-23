@@ -1,0 +1,29 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[
+  part/.style={box, minimum width=2.9cm, minimum height=0.9cm, font=\footnotesize\bfseries},
+  msg/.style={arr, draw=MainColor},
+  ret/.style={darr},
+  m/.style={font=\scriptsize, above, align=center}]
+\foreach \x/\n/\t in {0/u/Người dùng, 3.6/w/WriteReview\\Activity, 7.2/c/Cloudinary, 10.8/r/DataRepository, 14.4/f/Cloud Firestore} {
+  \node[part] (\n) at (\x,0) {\t};
+  \draw[TextSoft, dashed] (\n.south) -- (\x,-11.6);}
+\draw[msg] (0,-1.2) -- node[m]{chọn sao, nội dung, $\le$ 3 ảnh; bấm Đăng} (3.6,-1.2);
+\draw[msg] (3.6,-2.0) -- node[m]{uploadImages(uris, ``reviews'')} (7.2,-2.0);
+\draw[ret] (7.2,-2.8) -- node[m]{secure\_url[ ]} (3.6,-2.8);
+\draw[msg] (3.6,-3.6) -- node[m]{saveReview(review)} (10.8,-3.6);
+\draw[msg] (10.8,-4.4) -- node[m]{runTransaction} (14.4,-4.4);
+\node[draw=Amber, fill=Amber!8, rounded corners=3pt, text width=6.6cm, font=\scriptsize, align=left, anchor=north] at (12.6,-4.9) {%
+\textbf{Giao dịch (transaction)}\\
+1. đọc \texttt{restaurants/\{id\}}: ratingAvg, reviewCount\\
+2. mới: set \texttt{reviews/\{newId\}}; \\ \quad avg' = (avg$\cdot$n + r)/(n+1), n' = n+1\\
+3. sửa: update review; avg' = (avg$\cdot$n $-$ r\textsubscript{cũ} + r)/n\\
+4. Security Rules kiểm tra quyền, rating 1--5, $\le$ 1000 ký tự\\
+5. xung đột ghi đồng thời $\Rightarrow$ SDK tự chạy lại};
+\draw[ret] (14.4,-8.4) -- node[m]{commit OK} (10.8,-8.4);
+\draw[ret] (10.8,-9.2) -- node[m]{onSuccess()} (3.6,-9.2);
+\draw[ret] (3.6,-10.0) -- node[m]{Toast ``Đăng đánh giá thành công''; tùy chọn chia sẻ (Intent)} (0,-10.0);
+\draw[msg] (3.6,-10.8) -- node[m]{onResume: tải lại điểm trung bình} (14.4,-10.8);
+\end{tikzpicture}
+\end{document}

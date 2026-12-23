@@ -1,7 +1,9 @@
 package com.example.unieats.adapters;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,16 +12,18 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
-import android.content.res.ColorStateList;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.unieats.R;
+import com.example.unieats.activities.restaurants.DetailRestaurantActivity;
 import com.example.unieats.activities.restaurants.WriteReviewActivity;
 import com.example.unieats.entities.Review;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.FirebaseManager;
 
 import java.util.List;
 import java.util.Locale;
@@ -42,105 +46,95 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Review item = reviewList.get(position);
-        holder.tvUserName.setText(item.getUserName() != null ? item.getUserName() : "Người dùng");
-        
-        String formattedComment = String.format("“%s”", item.getComment() != null ? item.getComment() : "");
-        holder.tvComment.setText(formattedComment);
+        Context ctx = holder.itemView.getContext();
+        String uid = FirebaseManager.getInstance().getUid();
+        User me = DataRepository.getCachedUser();
 
-        // Like button handling
-        final int[] likes = {item.getLikeCount()};
-        final boolean[] isLiked = {false};
-        holder.tvLike.setText(String.format(Locale.getDefault(), "%d", likes[0]));
+        StringBuilder stars = new StringBuilder();
+        for (int i = 0; i < 5; i++) stars.append(i < item.getRating() ? '★' : '☆');
+        holder.tvUserName.setText(String.format("%s · %s", item.getUserName() != null ? item.getUserName() : "Người dùng", stars));
+        holder.tvComment.setText(String.format("“%s”", item.getComment() != null ? item.getComment() : ""));
 
+        // Like
+        bindLike(holder, item, uid != null && item.getLikedBy().contains(uid));
         holder.tvLike.setOnClickListener(v -> {
-            if (!isLiked[0]) {
-                likes[0]++;
-                isLiked[0] = true;
-                holder.tvLike.setBackgroundResource(R.drawable.bg_chip_selected);
-                int activeColor = v.getContext().getResources().getColor(R.color.orange_500, v.getContext().getTheme());
-                holder.tvLike.setTextColor(activeColor);
-                TextViewCompat.setCompoundDrawableTintList(holder.tvLike, ColorStateList.valueOf(activeColor));
-            } else {
-                likes[0]--;
-                isLiked[0] = false;
-                holder.tvLike.setBackgroundResource(R.drawable.bg_chip_normal);
-                int normalColor = v.getContext().getResources().getColor(R.color.neutral_700, v.getContext().getTheme());
-                holder.tvLike.setTextColor(normalColor);
-                TextViewCompat.setCompoundDrawableTintList(holder.tvLike, ColorStateList.valueOf(normalColor));
-            }
-            item.setLikeCount(likes[0]);
-            holder.tvLike.setText(String.format(Locale.getDefault(), "%d", likes[0]));
+            holder.tvLike.setEnabled(false);
+            DataRepository.toggleLike(item, new DataRepository.Callback<Boolean>() {
+                @Override
+                public void onSuccess(Boolean liked) {
+                    holder.tvLike.setEnabled(true);
+                    bindLike(holder, item, liked);
+                }
+
+                @Override
+                public void onError(String message) {
+                    holder.tvLike.setEnabled(true);
+                    Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
 
-        // Review photos handling
-        if (item.getPhotos() != null && !item.getPhotos().isEmpty()) {
+        // Photos
+        if (!item.getPhotos().isEmpty()) {
             holder.rvReviewPhotos.setVisibility(View.VISIBLE);
-            holder.rvReviewPhotos.setLayoutManager(new LinearLayoutManager(holder.itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
-            ReviewPhotoAdapter photoAdapter = new ReviewPhotoAdapter(item.getPhotos());
-            holder.rvReviewPhotos.setAdapter(photoAdapter);
+            holder.rvReviewPhotos.setLayoutManager(new LinearLayoutManager(ctx, LinearLayoutManager.HORIZONTAL, false));
+            holder.rvReviewPhotos.setAdapter(new ReviewPhotoAdapter(item.getPhotos()));
         } else {
             holder.rvReviewPhotos.setVisibility(View.GONE);
         }
 
-        // Author Actions (Edit / Delete) - Shown ONLY if user is author of review
-        User currentUser = MockData.getCurrentUser();
-        boolean isCurrentAuthor = item.isAuthor() || (currentUser != null && item.getUserName() != null && 
-                (item.getUserName().contains(currentUser.getName()) || (item.getUserId() != null && item.getUserId().equals(currentUser.getUserId()))));
+        // Author: edit / delete own review
+        boolean isAuthor = uid != null && uid.equals(item.getUserId());
+        holder.llAuthorActions.setVisibility(isAuthor ? View.VISIBLE : View.GONE);
+        holder.btnEditReview.setOnClickListener(v -> {
+            Intent intent = new Intent(ctx, WriteReviewActivity.class);
+            intent.putExtra(DetailRestaurantActivity.EXTRA_RESTAURANT_ID, item.getRestaurantId());
+            intent.putExtra(WriteReviewActivity.EXTRA_REVIEW_ID, item.getReviewId());
+            ctx.startActivity(intent);
+        });
+        holder.btnDeleteReview.setOnClickListener(v -> confirmDelete(holder, item, "Xóa đánh giá của bạn?"));
 
-        if (isCurrentAuthor && holder.llAuthorActions != null) {
-            holder.llAuthorActions.setVisibility(View.VISIBLE);
+        // Moderator: remove someone else's inappropriate review
+        boolean canModerate = !isAuthor && me != null && me.isModerator();
+        holder.tvReason.setVisibility(View.GONE);
+        holder.llAdminActions.setVisibility(canModerate ? View.VISIBLE : View.GONE);
+        holder.btnHide.setVisibility(View.GONE);
+        holder.btnWarn.setText("Xóa đánh giá vi phạm");
+        holder.btnWarn.setOnClickListener(v -> confirmDelete(holder, item, "Xóa đánh giá vi phạm của " + item.getUserName() + "?"));
+    }
 
-            if (holder.btnEditReview != null) {
-                holder.btnEditReview.setOnClickListener(v -> {
-                    Context context = v.getContext();
-                    Intent intent = new Intent(context, WriteReviewActivity.class);
-                    intent.putExtra("EXTRA_RESTAURANT_NAME", item.getUserName());
-                    intent.putExtra("EXTRA_COMMENT", item.getComment());
-                    context.startActivity(intent);
-                });
-            }
+    private void bindLike(ViewHolder holder, Review item, boolean liked) {
+        Context ctx = holder.itemView.getContext();
+        int color = ContextCompat.getColor(ctx, liked ? R.color.orange_500 : R.color.neutral_700);
+        holder.tvLike.setBackgroundResource(liked ? R.drawable.bg_chip_selected : R.drawable.bg_chip_normal);
+        holder.tvLike.setTextColor(color);
+        TextViewCompat.setCompoundDrawableTintList(holder.tvLike, ColorStateList.valueOf(color));
+        holder.tvLike.setText(String.format(Locale.getDefault(), "%d", item.getLikeCount()));
+    }
 
-            if (holder.btnDeleteReview != null) {
-                holder.btnDeleteReview.setOnClickListener(v -> {
-                    int currentPos = holder.getBindingAdapterPosition();
-                    if (currentPos != RecyclerView.NO_POSITION && currentPos < reviewList.size()) {
-                        Review removedReview = reviewList.get(currentPos);
-                        MockData.deleteReview(removedReview);
-                        notifyItemRemoved(currentPos);
-                        notifyItemRangeChanged(currentPos, reviewList.size());
-                        Toast.makeText(v.getContext(), "Đã xóa đánh giá của bạn!", Toast.LENGTH_SHORT).show();
+    private void confirmDelete(ViewHolder holder, Review item, String message) {
+        Context ctx = holder.itemView.getContext();
+        new AlertDialog.Builder(ctx)
+                .setTitle("Xác nhận xóa")
+                .setMessage(message)
+                .setPositiveButton("Xóa", (d, w) -> DataRepository.deleteReview(item, new DataRepository.Callback<Void>() {
+                    @Override
+                    public void onSuccess(Void result) {
+                        int pos = holder.getBindingAdapterPosition();
+                        if (pos != RecyclerView.NO_POSITION && pos < reviewList.size()) {
+                            reviewList.remove(pos);
+                            notifyItemRemoved(pos);
+                        }
+                        Toast.makeText(ctx, "Đã xóa đánh giá", Toast.LENGTH_SHORT).show();
                     }
-                });
-            }
-        } else if (holder.llAuthorActions != null) {
-            holder.llAuthorActions.setVisibility(View.GONE);
-        }
 
-        // Reason & Admin Actions
-        if (item.getReason() != null && !item.getReason().isEmpty()) {
-            holder.tvReason.setVisibility(View.VISIBLE);
-            holder.tvReason.setText(String.format("Lý do: %s", item.getReason()));
-            if (holder.llAdminActions != null) {
-                holder.llAdminActions.setVisibility(View.VISIBLE);
-            }
-        } else {
-            holder.tvReason.setVisibility(View.GONE);
-            if (holder.llAdminActions != null) {
-                holder.llAdminActions.setVisibility(View.GONE);
-            }
-        }
-
-        if (holder.btnHide != null) {
-            holder.btnHide.setOnClickListener(v -> 
-                Toast.makeText(v.getContext(), "Đã ẩn nội dung", Toast.LENGTH_SHORT).show()
-            );
-        }
-
-        if (holder.btnWarn != null) {
-            holder.btnWarn.setOnClickListener(v -> 
-                Toast.makeText(v.getContext(), "Đã gửi cảnh báo / xóa", Toast.LENGTH_SHORT).show()
-            );
-        }
+                    @Override
+                    public void onError(String error) {
+                        Toast.makeText(ctx, error, Toast.LENGTH_SHORT).show();
+                    }
+                }))
+                .setNegativeButton("Hủy", null)
+                .show();
     }
 
     @Override
@@ -164,7 +158,6 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
             llAdminActions = itemView.findViewById(R.id.llAdminActions);
             btnHide = itemView.findViewById(R.id.btnHide);
             btnWarn = itemView.findViewById(R.id.btnWarn);
-
             llAuthorActions = itemView.findViewById(R.id.llAuthorActions);
             btnEditReview = itemView.findViewById(R.id.btnEditReview);
             btnDeleteReview = itemView.findViewById(R.id.btnDeleteReview);

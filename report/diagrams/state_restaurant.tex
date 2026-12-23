@@ -1,0 +1,21 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[st/.style={box, minimum width=2.8cm, minimum height=1cm, font=\small\bfseries}]
+\fill[TextSoft] (-3.2,0) circle (0.15);
+\node[st] (p) at (0,0) {PENDING\\[-1pt]\footnotesize\mdseries Chờ duyệt};
+\node[st, draw=GoodGreen, fill=GoodGreen!10] (a) at (5,1.6) {APPROVED\\[-1pt]\footnotesize\mdseries Công khai};
+\node[st, draw=BadRed, fill=BadRed!10] (r) at (5,-1.6) {REJECTED\\[-1pt]\footnotesize\mdseries Bị từ chối};
+\node[st, draw=TextSoft, fill=TextSoft!10] (c) at (10,1.6) {CLOSED\\[-1pt]\footnotesize\mdseries Đã đóng cửa};
+\draw[arr] (-3.05,0) -- node[lbl, above]{Người dùng gửi đóng góp} (p);
+\draw[arr] (p) -- node[lbl, above, sloped]{Duyệt} (a);
+\draw[arr] (p) -- node[lbl, below, sloped]{Từ chối} (r);
+\draw[arr] ([yshift=0.15cm]a.east) -- node[lbl, above]{Đóng cửa} ([yshift=0.15cm]c.west);
+\draw[arr] ([yshift=-0.15cm]c.west) -- node[lbl, below]{Mở lại (Duyệt)} ([yshift=-0.15cm]a.east);
+\draw[arr] (r) -- node[lbl, right]{Duyệt lại} (a);
+\node[fill=TextSoft, circle, inner sep=2.5pt] (end) at (10,-1.6) {}; \draw[TextSoft] (end) circle (0.22);
+\draw[darr] (r) -- node[lbl, below]{Chủ quán xóa} (end);
+\node[lbl, align=left, anchor=north west] at (-3.4,-2.7) {Chỉ quán \textbf{APPROVED} xuất hiện ở Trang chủ, Tìm kiếm, Xu hướng và nhận đánh giá.\\
+Mỗi lần đổi sang APPROVED/REJECTED, bản ghi \texttt{contributions} tương ứng được cập nhật cùng lô (WriteBatch).};
+\end{tikzpicture}
+\end{document}

@@ -5,37 +5,42 @@ import android.widget.ImageView;
 
 import androidx.annotation.DrawableRes;
 
+import com.bumptech.glide.Glide;
 import com.example.unieats.R;
 
-/**
- * Helper for loading local drawable resources by name into ImageViews.
- */
+/** Loads remote (Cloudinary) image URLs with Glide; plain names resolve to bundled drawables (e.g. category icons). */
 public final class ImageHelper {
 
     private ImageHelper() {
     }
 
-    public static void loadDrawable(ImageView imageView, String imageName) {
-        loadDrawable(imageView, imageName, R.mipmap.ic_launcher);
+    public static void loadDrawable(ImageView imageView, String image) {
+        loadDrawable(imageView, image, R.mipmap.ic_launcher);
     }
 
-    public static void loadDrawable(ImageView imageView, String imageName, @DrawableRes int fallbackResId) {
+    public static void loadDrawable(ImageView imageView, String image, @DrawableRes int fallbackResId) {
         if (imageView == null) {
             return;
         }
-        if (imageName == null || imageName.trim().isEmpty()) {
+        if (image == null || image.trim().isEmpty()) {
+            Glide.with(imageView).clear(imageView);
             imageView.setImageResource(fallbackResId);
             return;
         }
 
-        String normalized = imageName.trim();
-        int dotIndex = normalized.lastIndexOf('.');
-        if (dotIndex > 0) {
-            normalized = normalized.substring(0, dotIndex);
+        String value = image.trim();
+        if (value.startsWith("http://") || value.startsWith("https://") || value.startsWith("content://")) {
+            Glide.with(imageView)
+                    .load(value)
+                    .placeholder(fallbackResId)
+                    .error(fallbackResId)
+                    .centerCrop()
+                    .into(imageView);
+            return;
         }
 
         Context context = imageView.getContext();
-        int resId = context.getResources().getIdentifier(normalized, "drawable", context.getPackageName());
+        int resId = context.getResources().getIdentifier(value, "drawable", context.getPackageName());
         imageView.setImageResource(resId != 0 ? resId : fallbackResId);
     }
 }

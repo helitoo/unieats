@@ -8,6 +8,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -15,15 +16,23 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.unieats.R;
 import com.example.unieats.entities.User;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.FirebaseManager;
 
 import java.util.List;
 
 public class ManageUserAdapter extends RecyclerView.Adapter<ManageUserAdapter.ViewHolder> {
 
-    private final List<User> userList;
+    public interface OnUserChangedListener {
+        void onUserChanged();
+    }
 
-    public ManageUserAdapter(List<User> userList) {
+    private final List<User> userList;
+    private final OnUserChangedListener changedListener;
+
+    public ManageUserAdapter(List<User> userList, OnUserChangedListener changedListener) {
         this.userList = userList;
+        this.changedListener = changedListener;
     }
 
     @NonNull
@@ -39,16 +48,13 @@ public class ManageUserAdapter extends RecyclerView.Adapter<ManageUserAdapter.Vi
 
         holder.tvUserName.setText(user.getName() != null ? user.getName() : "Người dùng");
         
-        String rawRole = user.getRole() != null ? user.getRole() : "User";
-        String roleStr = ("ADMIN".equalsIgnoreCase(rawRole) || "ADMINISTRATOR".equalsIgnoreCase(rawRole)) ? "Quản trị viên" : "Người dùng";
-
-        String rawStatus = user.getStatus() != null ? user.getStatus() : "Đang hoạt động";
-        String statusStr = ("DISABLED".equalsIgnoreCase(rawStatus) || "INACTIVE".equalsIgnoreCase(rawStatus) || "Tạm dừng".equalsIgnoreCase(rawStatus)) ? "Tạm dừng" : "Đang hoạt động";
+        String roleStr = user.isAdmin() ? "Quản trị viên" : user.isModerator() ? "Kiểm duyệt viên" : "Người dùng";
+        String statusStr = user.getStatus();
 
         holder.tvUserRoleStatus.setText(String.format("%s · %s", roleStr, statusStr));
 
         holder.tvUserEmail.setText(String.format("Email: %s", user.getEmail() != null ? user.getEmail() : "N/A"));
-        holder.tvUserPhone.setText(String.format("Số điện thoại: %s", user.getPhone() != null ? user.getPhone() : "N/A"));
+        holder.tvUserPhone.setText(String.format("Số điện thoại: %s", user.getPhone() != null && !user.getPhone().isEmpty() ? user.getPhone() : "Chưa cập nhật"));
         holder.tvUserRoleDetail.setText(String.format("Vai trò: %s", roleStr));
 
         // Update active/inactive state UI
@@ -84,13 +90,28 @@ public class ManageUserAdapter extends RecyclerView.Adapter<ManageUserAdapter.Vi
             }
         });
 
-        // Toggle Status
+        // Toggle Status (persisted). Admins cannot lock their own account.
+        boolean isMe = user.getUserId() != null && user.getUserId().equals(FirebaseManager.getInstance().getUid());
+        holder.btnToggleStatus.setVisibility(isMe ? View.GONE : View.VISIBLE);
         holder.btnToggleStatus.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
-            if (pos != RecyclerView.NO_POSITION) {
-                user.setActive(!user.isActive());
-                notifyItemChanged(pos);
-            }
+            boolean target = !user.isActive();
+            holder.btnToggleStatus.setEnabled(false);
+            DataRepository.setUserActive(user.getUserId(), target, new DataRepository.Callback<Void>() {
+                @Override
+                public void onSuccess(Void result) {
+                    holder.btnToggleStatus.setEnabled(true);
+                    user.setActive(target);
+                    int pos = holder.getBindingAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
+                    if (changedListener != null) changedListener.onUserChanged();
+                }
+
+                @Override
+                public void onError(String message) {
+                    holder.btnToggleStatus.setEnabled(true);
+                    Toast.makeText(v.getContext(), message, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
     }
 

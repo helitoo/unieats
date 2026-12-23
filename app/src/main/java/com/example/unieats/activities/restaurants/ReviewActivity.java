@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,7 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ReviewAdapter;
 import com.example.unieats.entities.Review;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 import java.util.List;
 
@@ -27,7 +28,7 @@ public class ReviewActivity extends AppCompatActivity {
     private TextView tvRestaurantName;
     private Button btnWriteReview;
     private RecyclerView rvReviews;
-    private String restaurantName;
+    private String restaurantId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,48 +41,46 @@ public class ReviewActivity extends AppCompatActivity {
             return insets;
         });
 
-        initViews();
-        readIntentData();
-        setupListeners();
+        restaurantId = getIntent().getStringExtra(DetailRestaurantActivity.EXTRA_RESTAURANT_ID);
+        if (restaurantId == null) {
+            finish();
+            return;
+        }
+
+        tvBack = findViewById(R.id.tvBack);
+        tvRestaurantName = findViewById(R.id.tvRestaurantName);
+        btnWriteReview = findViewById(R.id.btnWriteReview);
+        rvReviews = findViewById(R.id.rvReviews);
+        rvReviews.setLayoutManager(new LinearLayoutManager(this));
+
+        String name = getIntent().getStringExtra("EXTRA_RESTAURANT_NAME");
+        tvRestaurantName.setText(name != null ? name : "");
+
+        tvBack.setOnClickListener(v -> finish());
+        btnWriteReview.setOnClickListener(v -> {
+            Intent intent = new Intent(ReviewActivity.this, WriteReviewActivity.class);
+            intent.putExtra(DetailRestaurantActivity.EXTRA_RESTAURANT_ID, restaurantId);
+            startActivity(intent);
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        setupReviews();
-    }
+        if (restaurantId == null) return;
+        DataRepository.getReviewsForRestaurant(restaurantId, new DataRepository.Callback<List<Review>>() {
+            @Override
+            public void onSuccess(List<Review> reviews) {
+                rvReviews.setAdapter(new ReviewAdapter(reviews));
+                if (reviews.isEmpty()) {
+                    Toast.makeText(ReviewActivity.this, "Chưa có đánh giá nào. Hãy là người đầu tiên!", Toast.LENGTH_SHORT).show();
+                }
+            }
 
-    private void initViews() {
-        tvBack = findViewById(R.id.tvBack);
-        tvRestaurantName = findViewById(R.id.tvRestaurantName);
-        btnWriteReview = findViewById(R.id.btnWriteReview);
-        rvReviews = findViewById(R.id.rvReviews);
-
-        rvReviews.setLayoutManager(new LinearLayoutManager(this));
-    }
-
-    private void readIntentData() {
-        restaurantName = getIntent().getStringExtra("EXTRA_RESTAURANT_NAME");
-        if (restaurantName == null || restaurantName.isEmpty()) {
-            restaurantName = "Cơm Tấm Nhà Mình";
-        }
-        tvRestaurantName.setText(restaurantName);
-    }
-
-    private void setupReviews() {
-        List<Review> reviewList = MockData.getReviews();
-
-        ReviewAdapter adapter = new ReviewAdapter(reviewList);
-        rvReviews.setAdapter(adapter);
-    }
-
-    private void setupListeners() {
-        tvBack.setOnClickListener(v -> finish());
-
-        btnWriteReview.setOnClickListener(v -> {
-            Intent intent = new Intent(ReviewActivity.this, WriteReviewActivity.class);
-            intent.putExtra("EXTRA_RESTAURANT_NAME", restaurantName);
-            startActivity(intent);
+            @Override
+            public void onError(String message) {
+                Toast.makeText(ReviewActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
         });
     }
 }

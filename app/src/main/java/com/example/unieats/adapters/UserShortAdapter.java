@@ -33,11 +33,8 @@ public class UserShortAdapter extends RecyclerView.Adapter<UserShortAdapter.View
         User item = userList.get(position);
         holder.tvUserName.setText(item.getName());
 
-        String rawRole = item.getRole() != null ? item.getRole() : "User";
-        String roleStr = ("ADMIN".equalsIgnoreCase(rawRole) || "ADMINISTRATOR".equalsIgnoreCase(rawRole)) ? "Quản trị viên" : "Người dùng";
-
-        String rawStatus = item.getStatus() != null ? item.getStatus() : "Đang hoạt động";
-        String statusStr = ("DISABLED".equalsIgnoreCase(rawStatus) || "INACTIVE".equalsIgnoreCase(rawStatus) || "Tạm dừng".equalsIgnoreCase(rawStatus)) ? "Tạm dừng" : "Đang hoạt động";
+        String roleStr = item.isAdmin() ? "Quản trị viên" : item.isModerator() ? "Kiểm duyệt viên" : "Người dùng";
+        String statusStr = item.getStatus();
 
         String roleStatus = String.format("%s · %s", roleStr, statusStr);
         holder.tvUserRoleStatus.setText(roleStatus);

@@ -1,0 +1,21 @@
+% Shared style for every UniEats diagram (compiled standalone with XeLaTeX).
+\usepackage{fontspec}
+\setmainfont{Roboto}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\setsansfont{Roboto}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc,backgrounds,decorations.pathreplacing}
+\definecolor{MainColor}{HTML}{306AFF}
+\definecolor{TextSoft}{HTML}{4A5568}
+\definecolor{GoodGreen}{HTML}{1B7F4B}
+\definecolor{BadRed}{HTML}{C0392B}
+\definecolor{Amber}{HTML}{D97706}
+\definecolor{Orange}{HTML}{FF6B00}
+\tikzset{
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.8pt, draw=TextSoft},
+  darr/.style={arr, dashed},
+  box/.style={draw=MainColor, fill=MainColor!8, rounded corners=3pt, line width=0.8pt, align=center, inner sep=5pt},
+  sbox/.style={draw=TextSoft, fill=white, rounded corners=3pt, line width=0.7pt, align=center, inner sep=4pt},
+  lbl/.style={font=\scriptsize, text=TextSoft},
+}

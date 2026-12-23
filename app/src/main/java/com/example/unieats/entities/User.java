@@ -1,43 +1,33 @@
 package com.example.unieats.entities;
 
+import com.google.firebase.firestore.Exclude;
+
+/** Firestore document: users/{userId}. */
 public class User {
+    public static final String STATUS_ACTIVE = "Đang hoạt động";
+    public static final String STATUS_DISABLED = "Tạm dừng";
+
     private String userId;
     private String name;
     private String email;
     private String phone;
-    private String role;
-    private String status;
+    private String role = "USER"; // USER, MODERATOR, ADMIN
     private String avatarUrl;
     private boolean active = true;
+    private long createdAt;
+    private long updatedAt;
     private boolean expanded = false;
 
     public User() {}
 
-    public User(String name, String role, String status) {
-        this.name = name;
-        this.role = role;
-        this.status = status;
-        this.active = !"Tạm dừng".equals(status);
-    }
-
-    public User(String name, String email, String phone, String role) {
-        this.name = name;
-        this.email = email;
-        this.phone = phone;
-        this.role = role;
-        this.status = "Đang hoạt động";
-        this.active = true;
-    }
-
-    public User(String userId, String name, String email, String phone, String role, String status, String avatarUrl) {
+    public User(String userId, String name, String email, String phone, String role) {
         this.userId = userId;
         this.name = name;
         this.email = email;
         this.phone = phone;
         this.role = role;
-        this.status = status;
-        this.avatarUrl = avatarUrl;
-        this.active = !"Tạm dừng".equals(status);
+        this.createdAt = System.currentTimeMillis();
+        this.updatedAt = createdAt;
     }
 
     public String getUserId() { return userId; }
@@ -55,18 +45,29 @@ public class User {
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
 
     public boolean isActive() { return active; }
-    public void setActive(boolean active) {
-        this.active = active;
-        this.status = active ? "Đang hoạt động" : "Tạm dừng";
-    }
+    public void setActive(boolean active) { this.active = active; }
 
+    public long getCreatedAt() { return createdAt; }
+    public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
+
+    public long getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(long updatedAt) { this.updatedAt = updatedAt; }
+
+    @Exclude
+    public String getStatus() { return active ? STATUS_ACTIVE : STATUS_DISABLED; }
+
+    @Exclude
+    public boolean isAdmin() { return "ADMIN".equalsIgnoreCase(role); }
+
+    @Exclude
+    public boolean isModerator() { return isAdmin() || "MODERATOR".equalsIgnoreCase(role); }
+
+    @Exclude
     public boolean isExpanded() { return expanded; }
+    @Exclude
     public void setExpanded(boolean expanded) { this.expanded = expanded; }
 }

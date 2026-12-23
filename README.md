@@ -48,3 +48,12 @@ Toàn bộ icon trong giao diện ứng dụng được sử dụng dưới đ�
 3. Chờ Android Studio đồng bộ Gradle (`Sync Project with Gradle Files`).
 4. Kết nối thiết bị Android thật (bật USB Debugging) hoặc khởi động máy ảo (Android Emulator).
 5. Nhấn **Run** (phím tắt `Shift + F10`) để biên dịch và trải nghiệm ứng dụng.
+
+---
+
+## 6. Backend đám mây (Firebase + Cloudinary)
+- **Firebase Authentication** (Email/Password): đăng ký, đăng nhập, gửi email đặt lại mật khẩu; tài khoản bị khóa (`active = false`) sẽ bị đăng xuất.
+- **Cloud Firestore**: `users` (+ `saved_restaurants`), `categories`, `restaurants` (+ `menus`), `reviews` (ảnh nhúng trong review), `contributions`. Mọi màn hình đọc/ghi qua `helpers/DataRepository.java`.
+- **Cloudinary**: ảnh bìa, ảnh thực đơn, ảnh đánh giá tải lên qua upload preset **unsigned** `unieats_unsigned` (thư mục `unieats/`); API secret không nằm trong APK.
+- **Luật bảo mật**: `firestore.rules` — dán vào *Firebase Console → Firestore → Rules → Publish*.
+- **Dữ liệu mẫu**: `python tools/seed/seed_firestore.py` (chạy lại được, ghi đè theo ID cố định). Chạy **trước** khi publish rules. Tài khoản mẫu (mật khẩu `UniEats@2026`): `admin@unieats.app` (ADMIN), `user@unieats.app`, `user2@unieats.app`.

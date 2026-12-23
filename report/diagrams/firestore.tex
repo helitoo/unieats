@@ -1,0 +1,30 @@
+\documentclass[border=8pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[
+  col/.style={draw=Orange, fill=Orange!10, rounded corners=3pt, line width=0.8pt, font=\footnotesize\bfseries, minimum height=0.6cm, inner sep=4pt},
+  doc/.style={draw=MainColor, fill=MainColor!8, rounded corners=3pt, line width=0.7pt, font=\scriptsize, align=left, text width=6.9cm, inner sep=4pt},
+  t/.style={line width=0.6pt, draw=TextSoft}]
+\node[font=\bfseries, text=MainColor] (root) at (0,0) {Cloud Firestore (default)};
+\node[col, anchor=west] (c1) at (0.4,-1.0) {users};
+\node[doc, anchor=west] (d1) at (3.2,-1.0) {\{userId\}: name, email, phone, role, avatarUrl, active, createdAt, updatedAt};
+\node[col, anchor=west] (c1s) at (3.4,-2.2) {saved\_restaurants};
+\node[doc, anchor=west, text width=4.1cm] (d1s) at (6.8,-2.2) {\{restaurantId\}: createdAt};
+\node[col, anchor=west] (c2) at (0.4,-3.1) {categories};
+\node[doc, anchor=west] (d2) at (3.2,-3.1) {\{categoryId\}: name, slug, iconUrl, description};
+\node[col, anchor=west] (c3) at (0.4,-4.4) {restaurants};
+\node[doc, anchor=west] (d3) at (3.2,-4.4) {\{restaurantId\}: name, slug, address, latitude, longitude, priceRangeMin/Max, openingTime, closingTime, ratingAvg, reviewCount, coverImageUrl, status, createdBy, categoryIds[ ], tag, attachedPhotos[ ]};
+\node[col, anchor=west] (c3m) at (3.4,-5.9) {menus};
+\node[doc, anchor=west, text width=4.1cm] (d3m) at (6.8,-5.9) {\{menuId\}: name, price, imageUrl, available};
+\node[col, anchor=west] (c4) at (0.4,-7.0) {reviews};
+\node[doc, anchor=west] (d4) at (3.2,-7.0) {\{reviewId\}: userId, userName, restaurantId, restaurantName, rating, comment, likeCount, likedBy[ ], photos[\{photoUrl\}], createdAt};
+\node[col, anchor=west] (c5) at (0.4,-8.4) {contributions};
+\node[doc, anchor=west] (d5) at (3.2,-8.4) {\{contributionId\}: userId, restaurantId, restaurantName, address, lat/lng, coverImageUrl, menuImages[ ], note, status};
+\draw[t] (0.2,-0.3) |- (c1.west); \draw[t] (0.2,-0.3) |- (c2.west); \draw[t] (0.2,-0.3) |- (c3.west);
+\draw[t] (0.2,-0.3) |- (c4.west); \draw[t] (0.2,-0.3) |- (c5.west);
+\draw[t] (2.95,-1.0) |- (c1s.west); \draw[t] (2.95,-4.4) |- (c3m.west);
+\foreach \a/\b in {c1/d1,c2/d2,c3/d3,c4/d4,c5/d5,c1s/d1s,c3m/d3m} \draw[t] (\a.east) -- (\b.west);
+\node[lbl, anchor=north west, align=left] at (0,-9.4) {Ánh xạ từ lược đồ quan hệ: \texttt{review\_photos} nhúng vào \texttt{reviews.photos}; \texttt{restaurant\_categories} thành mảng \texttt{categoryIds};\\
+\texttt{saved\_restaurants} và \texttt{menus} là subcollection; ảnh lưu URL Cloudinary; mật khẩu do Firebase Auth quản lý (không lưu hash).};
+\end{tikzpicture}
+\end{document}

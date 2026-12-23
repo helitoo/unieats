@@ -6,6 +6,7 @@ import android.text.TextWatcher;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,7 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ManageUserAdapter;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +31,8 @@ public class ManageUserActivity extends AppCompatActivity {
     private RecyclerView rvUsers;
     private TextView tvTotalUsersCount, tvActiveUsersCount, tvDisabledUsersCount;
 
-    private List<User> fullUserList;
-    private List<User> displayUserList;
+    private final List<User> fullUserList = new ArrayList<>();
+    private final List<User> displayUserList = new ArrayList<>();
     private ManageUserAdapter adapter;
 
     @Override
@@ -62,13 +63,22 @@ public class ManageUserActivity extends AppCompatActivity {
     }
 
     private void setupUserList() {
-        fullUserList = MockData.getUsers();
-        displayUserList = new ArrayList<>(fullUserList);
-
-        updateStatistics(fullUserList);
-
-        adapter = new ManageUserAdapter(displayUserList);
+        adapter = new ManageUserAdapter(displayUserList, () -> updateStatistics(fullUserList));
         rvUsers.setAdapter(adapter);
+        DataRepository.getUsers(new DataRepository.Callback<List<User>>() {
+            @Override
+            public void onSuccess(List<User> users) {
+                fullUserList.clear();
+                fullUserList.addAll(users);
+                updateStatistics(fullUserList);
+                filterUsers(etUserSearch != null ? etUserSearch.getText().toString() : "");
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(ManageUserActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void filterUsers(String query) {
@@ -97,7 +107,7 @@ public class ManageUserActivity extends AppCompatActivity {
         int disabledCount = 0;
 
         for (User u : userList) {
-            if ("Đang hoạt động".equalsIgnoreCase(u.getStatus()) || u.isActive()) {
+            if (u.isActive()) {
                 activeCount++;
             } else {
                 disabledCount++;

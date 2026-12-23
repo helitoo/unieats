@@ -3,6 +3,7 @@ package com.example.unieats.activities.profiles;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -17,8 +18,11 @@ import com.example.unieats.adapters.RestaurantAdapter;
 import com.example.unieats.adapters.ReviewShortAdapter;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.entities.ReviewShort;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.entities.Review;
+import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.FirebaseManager;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class HistoryActivity extends AppCompatActivity {
@@ -27,6 +31,8 @@ public class HistoryActivity extends AppCompatActivity {
     private TextView btnTabReviews, btnTabContributed;
     private RecyclerView rvHistoryList;
 
+    private final List<ReviewShort> reviewShorts = new ArrayList<>();
+    private final List<Restaurant> contributed = new ArrayList<>();
     private ReviewShortAdapter reviewShortAdapter;
     private RestaurantAdapter restaurantAdapter;
     private boolean isReviewTab = true;
@@ -43,7 +49,8 @@ public class HistoryActivity extends AppCompatActivity {
         });
 
         initViews();
-        setupAdapters();
+        reviewShortAdapter = new ReviewShortAdapter(reviewShorts);
+        restaurantAdapter = new RestaurantAdapter(contributed);
         setupListeners();
         switchTab(true);
     }
@@ -51,8 +58,7 @@ public class HistoryActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        setupAdapters();
-        switchTab(isReviewTab);
+        loadData();
     }
 
     private void initViews() {
@@ -64,14 +70,46 @@ public class HistoryActivity extends AppCompatActivity {
         rvHistoryList.setLayoutManager(new LinearLayoutManager(this));
     }
 
-    private void setupAdapters() {
-        // Tab 1 Data: ReviewShort list
-        List<ReviewShort> reviewShortList = MockData.getReviewShorts();
-        reviewShortAdapter = new ReviewShortAdapter(reviewShortList);
+    private void loadData() {
+        String uid = FirebaseManager.getInstance().getUid();
+        if (uid == null) return;
 
-        // Tab 2 Data: Restaurant list
-        List<Restaurant> contributedList = MockData.getContributedRestaurants();
-        restaurantAdapter = new RestaurantAdapter(contributedList);
+        DataRepository.getReviewsByUser(uid, new DataRepository.Callback<List<Review>>() {
+            @Override
+            public void onSuccess(List<Review> reviews) {
+                reviewShorts.clear();
+                for (Review r : reviews) reviewShorts.add(r.toShort());
+                reviewShortAdapter.notifyDataSetChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(HistoryActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        DataRepository.getRestaurantsByCreator(uid, new DataRepository.Callback<List<Restaurant>>() {
+            @Override
+            public void onSuccess(List<Restaurant> list) {
+                contributed.clear();
+                // The card's tag chip shows moderation status of each contribution.
+                for (Restaurant r : list) r.setTag(statusLabel(r.getStatus()));
+                contributed.addAll(list);
+                restaurantAdapter.notifyDataSetChanged();
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(HistoryActivity.this, message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    static String statusLabel(String status) {
+        if ("APPROVED".equalsIgnoreCase(status)) return "Đã duyệt";
+        if ("REJECTED".equalsIgnoreCase(status)) return "Bị từ chối";
+        if ("CLOSED".equalsIgnoreCase(status)) return "Đã đóng cửa";
+        return "Chờ duyệt";
     }
 
     private void setupListeners() {

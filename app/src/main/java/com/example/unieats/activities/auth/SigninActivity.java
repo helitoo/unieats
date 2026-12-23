@@ -3,6 +3,7 @@ package com.example.unieats.activities.auth;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.Patterns;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -18,15 +19,14 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.unieats.R;
 import com.example.unieats.activities.MainActivity;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.AuthManager;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 public class SigninActivity extends AppCompatActivity {
 
     private EditText etEmailPhone, etPassword;
     private ImageView tvTogglePassword;
     private TextView tvForgotPassword, tvSignUpPrompt;
-    private Button btnSignin, btnGoogle, btnFacebook;
+    private Button btnSignin;
     private boolean isPasswordVisible = false;
 
     @Override
@@ -51,8 +51,6 @@ public class SigninActivity extends AppCompatActivity {
         tvForgotPassword = findViewById(R.id.tvForgotPassword);
         tvSignUpPrompt = findViewById(R.id.tvSignUpPrompt);
         btnSignin = findViewById(R.id.btnSignin);
-        btnGoogle = findViewById(R.id.btnGoogle);
-        btnFacebook = findViewById(R.id.btnFacebook);
     }
 
     private void setupListeners() {
@@ -69,35 +67,7 @@ public class SigninActivity extends AppCompatActivity {
             etPassword.setSelection(etPassword.getText().length());
         });
 
-        btnSignin.setOnClickListener(v -> {
-            String input = etEmailPhone.getText().toString().trim();
-            String pass = etPassword.getText().toString().trim();
-
-            if (input.isEmpty()) {
-                etEmailPhone.setError("Vui lòng nhập Email hoặc SĐT");
-                return;
-            }
-
-            User authenticatedUser = MockData.authenticate(input, pass);
-            if (authenticatedUser != null) {
-                MockData.setCurrentUser(authenticatedUser);
-                AuthManager.setLoggedIn(SigninActivity.this, true);
-                Toast.makeText(SigninActivity.this, String.format("Xin chào %s! Đăng nhập thành công", authenticatedUser.getName()), Toast.LENGTH_SHORT).show();
-                Intent intent = new Intent(SigninActivity.this, MainActivity.class);
-                startActivity(intent);
-                finish();
-            } else {
-                Toast.makeText(SigninActivity.this, "Tài khoản không tồn tại! Gợi ý: phuong@example.com hoặc hoangdung@gmail.com", Toast.LENGTH_LONG).show();
-            }
-        });
-
-        btnGoogle.setOnClickListener(v -> 
-            Toast.makeText(SigninActivity.this, "Tiếp tục với Google", Toast.LENGTH_SHORT).show()
-        );
-
-        btnFacebook.setOnClickListener(v -> 
-            Toast.makeText(SigninActivity.this, "Tiếp tục với Facebook", Toast.LENGTH_SHORT).show()
-        );
+        btnSignin.setOnClickListener(v -> performSignin());
 
         tvForgotPassword.setOnClickListener(v -> {
             Intent intent = new Intent(SigninActivity.this, PasswordRestoreActivity.class);
@@ -107,6 +77,38 @@ public class SigninActivity extends AppCompatActivity {
         tvSignUpPrompt.setOnClickListener(v -> {
             Intent intent = new Intent(SigninActivity.this, SignupActivity.class);
             startActivity(intent);
+        });
+    }
+
+    private void performSignin() {
+        String email = etEmailPhone.getText().toString().trim();
+        String pass = etPassword.getText().toString();
+
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            etEmailPhone.setError("Vui lòng nhập email hợp lệ");
+            return;
+        }
+        if (pass.isEmpty()) {
+            etPassword.setError("Vui lòng nhập mật khẩu");
+            return;
+        }
+
+        btnSignin.setEnabled(false);
+        DataRepository.signIn(email, pass, new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                Toast.makeText(SigninActivity.this, String.format("Xin chào %s! Đăng nhập thành công", user.getName()), Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(SigninActivity.this, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            }
+
+            @Override
+            public void onError(String message) {
+                btnSignin.setEnabled(true);
+                Toast.makeText(SigninActivity.this, message, Toast.LENGTH_LONG).show();
+            }
         });
     }
 }

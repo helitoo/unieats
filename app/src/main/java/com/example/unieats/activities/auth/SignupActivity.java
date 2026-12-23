@@ -2,6 +2,7 @@ package com.example.unieats.activities.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Patterns;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -17,8 +18,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.example.unieats.R;
 import com.example.unieats.activities.MainActivity;
 import com.example.unieats.entities.User;
-import com.example.unieats.helpers.AuthManager;
-import com.example.unieats.helpers.MockData;
+import com.example.unieats.helpers.DataRepository;
 
 public class SignupActivity extends AppCompatActivity {
 
@@ -53,29 +53,58 @@ public class SignupActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        btnSignup.setOnClickListener(v -> {
-            String name = etFullName.getText().toString().trim();
-            String emailPhone = etEmailPhone.getText().toString().trim();
-
-            if (name.isEmpty()) {
-                name = "Người dùng mới";
-            }
-
-            User newUser = new User(String.valueOf(System.currentTimeMillis()), name, emailPhone.contains("@") ? emailPhone : "user@example.com", emailPhone, "USER", "Đang hoạt động", null);
-            MockData.addUser(newUser);
-            MockData.setCurrentUser(newUser);
-
-            AuthManager.setLoggedIn(SignupActivity.this, true);
-            Toast.makeText(SignupActivity.this, "Tạo tài khoản thành công!", Toast.LENGTH_SHORT).show();
-            Intent intent = new Intent(SignupActivity.this, MainActivity.class);
-            startActivity(intent);
-            finish();
-        });
+        btnSignup.setOnClickListener(v -> performSignup());
 
         tvSignInPrompt.setOnClickListener(v -> {
             Intent intent = new Intent(SignupActivity.this, SigninActivity.class);
             startActivity(intent);
             finish();
+        });
+    }
+
+    private void performSignup() {
+        String name = etFullName.getText().toString().trim();
+        String email = etEmailPhone.getText().toString().trim();
+        String password = etPassword.getText().toString();
+        String confirm = etConfirmPassword.getText().toString();
+
+        if (name.isEmpty()) {
+            etFullName.setError("Vui lòng nhập họ tên");
+            return;
+        }
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            etEmailPhone.setError("Vui lòng nhập email hợp lệ");
+            return;
+        }
+        if (password.length() < 6) {
+            etPassword.setError("Mật khẩu phải có ít nhất 6 ký tự");
+            return;
+        }
+        if (!password.equals(confirm)) {
+            etConfirmPassword.setError("Mật khẩu xác nhận không khớp");
+            return;
+        }
+        if (!cbTerms.isChecked()) {
+            Toast.makeText(this, "Vui lòng đồng ý với điều khoản sử dụng!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        btnSignup.setEnabled(false);
+        DataRepository.signUp(name, email, password, new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                Toast.makeText(SignupActivity.this, "Tạo tài khoản thành công!", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(SignupActivity.this, MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            }
+
+            @Override
+            public void onError(String message) {
+                btnSignup.setEnabled(true);
+                Toast.makeText(SignupActivity.this, message, Toast.LENGTH_LONG).show();
+            }
         });
     }
 }
