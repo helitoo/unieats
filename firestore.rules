@@ -15,6 +15,26 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function restaurant(id) { return get(/databases/$(database)/documents/restaurants/$(id)).data; }
 
+    // A review write and its effect on the restaurant's rating must be one transaction. The restaurant's
+    // lastReviewId names the review being written, and both documents run this check, so neither side can
+    // be changed alone. Must agree with RatingMath and DataRepository.saveReview/deleteReview.
+    function statsMatchReview(restaurantId, reviewId) {
+      let restaurantPath = /databases/$(database)/documents/restaurants/$(restaurantId);
+      let reviewPath = /databases/$(database)/documents/reviews/$(reviewId);
+      let before = get(restaurantPath).data;
+      let after = getAfter(restaurantPath).data;
+      let oldReview = exists(reviewPath) ? get(reviewPath).data : null;
+      let newReview = existsAfter(reviewPath) ? getAfter(reviewPath).data : null;
+      let count = before.reviewCount + (newReview != null ? 1 : 0) - (oldReview != null ? 1 : 0);
+      let sum = before.ratingAvg * before.reviewCount
+                + (newReview != null ? newReview.rating : 0) - (oldReview != null ? oldReview.rating : 0);
+      return after.lastReviewId == reviewId
+          && (newReview != null ? newReview : oldReview).restaurantId == restaurantId
+          && after.reviewCount == count
+          && (count > 0 ? math.abs(after.ratingAvg * count - (sum > 0 ? sum : 0)) < 0.000001
+                        : after.ratingAvg == 0);
+    }
+
     // ---------------------------------------------------------------- users
     match /users/{userId} {
       allow read: if signedIn() && (uid() == userId || isAdmin());
@@ -47,10 +67,13 @@ service cloud.firestore {
                     && request.resource.data.status == 'PENDING'
                     && request.resource.data.ratingAvg == 0
                     && request.resource.data.reviewCount == 0;
-      // Moderators change status; any active user may only touch rating stats (review transaction).
+      // Moderators change status; users may only move the rating stats by exactly the review they are writing.
       allow update: if isMod()
-                    || (isActive() && changed().hasOnly(['ratingAvg', 'reviewCount']));
-      allow delete: if isAdmin() || (signedIn() && resource.data.createdBy == uid());
+                    || (isActive() && changed().hasOnly(['ratingAvg', 'reviewCount', 'lastReviewId'])
+                        && statsMatchReview(restaurantId, request.resource.data.lastReviewId));
+      // Once published, a restaurant carries other people's reviews: its contributor can no longer delete it.
+      allow delete: if isAdmin() || (signedIn() && resource.data.createdBy == uid()
+                                     && resource.data.status in ['PENDING', 'REJECTED']);
 
       match /menus/{menuId} {
         allow read: if true;
@@ -65,18 +88,37 @@ service cloud.firestore {
             && d.comment is string && d.comment.size() > 0 && d.comment.size() <= 1000
             && d.photos is list && d.photos.size() <= 3;
       }
+      // A user can only add or remove their own like, and the counter always equals the list.
+      function onlyMyLikeChanged() {
+        let before = resource.data.get('likedBy', []).toSet();
+        let after = request.resource.data.likedBy.toSet();
+        return changed().hasOnly(['likedBy', 'likeCount'])
+            && after.difference(before).union(before.difference(after)).hasOnly([uid()])
+            && request.resource.data.likedBy.size() == after.size()
+            && request.resource.data.likeCount == after.size();
+      }
       allow read: if true;
+      // The fixed id allows one review per user and restaurant.
       allow create: if isActive()
                     && request.resource.data.userId == uid()
+                    && reviewId == request.resource.data.restaurantId + '_' + uid()
+                    && restaurant(request.resource.data.restaurantId).status == 'APPROVED'
                     && request.resource.data.likeCount == 0
-                    && validReview(request.resource.data);
+                    && request.resource.data.likedBy.size() == 0
+                    && validReview(request.resource.data)
+                    && statsMatchReview(request.resource.data.restaurantId, reviewId);
       allow update: if (isActive() && resource.data.userId == uid()
                         && changed().hasOnly(['rating', 'comment', 'photos', 'updatedAt'])
-                        && validReview(request.resource.data))
-                    || (isActive() && changed().hasOnly(['likedBy', 'likeCount']));
-      allow delete: if signedIn() && (resource.data.userId == uid()
-                                      || isMod()
-                                      || restaurant(resource.data.restaurantId).createdBy == uid());
+                        && validReview(request.resource.data)
+                        && statsMatchReview(resource.data.restaurantId, reviewId))
+                    || (isActive() && onlyMyLikeChanged());
+      // A contributor may remove reviews only while deleting the whole restaurant.
+      allow delete: if isMod()
+                    || (signedIn() && resource.data.userId == uid()
+                        && (!exists(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId))
+                            || statsMatchReview(resource.data.restaurantId, reviewId)))
+                    || (signedIn() && restaurant(resource.data.restaurantId).createdBy == uid()
+                        && !existsAfter(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)));
     }
 
     // ---------------------------------------------------------------- contributions

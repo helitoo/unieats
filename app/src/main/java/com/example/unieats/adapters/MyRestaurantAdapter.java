@@ -60,6 +60,9 @@ public class MyRestaurantAdapter extends RecyclerView.Adapter<MyRestaurantAdapte
             holder.tvTag.setVisibility(View.GONE);
         }
 
+        // Once published it carries other people's reviews (same condition in firestore.rules).
+        boolean deletable = "PENDING".equals(item.getStatus()) || "REJECTED".equals(item.getStatus());
+        holder.btnDelete.setVisibility(deletable ? View.VISIBLE : View.GONE);
         holder.btnDelete.setOnClickListener(v -> {
             int pos = holder.getBindingAdapterPosition();
             if (pos != RecyclerView.NO_POSITION && actionListener != null) {

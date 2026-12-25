@@ -16,6 +16,7 @@
     </queries>
 
     <application
+        android:name=".UniEatsApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -27,6 +28,7 @@
 
         <activity
             android:name=".activities.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -61,13 +63,16 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- configChanges on the two forms: rotating must not drop picked photos, category and rating. -->
         <activity
             android:name=".activities.restaurants.WriteReviewActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activities.restaurants.ContributeRestaurantActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 

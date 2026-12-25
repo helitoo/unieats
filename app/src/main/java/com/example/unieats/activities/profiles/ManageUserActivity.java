@@ -20,6 +20,7 @@ import com.example.unieats.R;
 import com.example.unieats.adapters.ManageUserAdapter;
 import com.example.unieats.entities.User;
 import com.example.unieats.helpers.DataRepository;
+import com.example.unieats.helpers.TextHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -86,12 +87,12 @@ public class ManageUserActivity extends AppCompatActivity {
         if (query == null || query.trim().isEmpty()) {
             displayUserList.addAll(fullUserList);
         } else {
-            String lower = query.trim().toLowerCase();
+            String plain = TextHelper.removeAccents(query).trim();
             for (User u : fullUserList) {
-                if ((u.getName() != null && u.getName().toLowerCase().contains(lower)) ||
-                    (u.getEmail() != null && u.getEmail().toLowerCase().contains(lower)) ||
-                    (u.getPhone() != null && u.getPhone().contains(lower)) ||
-                    (u.getRole() != null && u.getRole().toLowerCase().contains(lower))) {
+                if (TextHelper.removeAccents(u.getName()).contains(plain) ||
+                    TextHelper.removeAccents(u.getEmail()).contains(plain) ||
+                    TextHelper.removeAccents(u.getPhone()).contains(plain) ||
+                    TextHelper.removeAccents(u.getRole()).contains(plain)) {
                     displayUserList.add(u);
                 }
             }

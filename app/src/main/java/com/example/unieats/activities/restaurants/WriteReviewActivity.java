@@ -81,7 +81,22 @@ public class WriteReviewActivity extends AppCompatActivity {
         setupListeners();
         updateStarRating(selectedRating);
         btnPostReview.setEnabled(false); // until restaurant (and review being edited) are loaded
-        loadData();
+        DataRepository.requireUser(new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                loadData();
+            }
+
+            @Override
+            public void onError(String message) {
+                fail(message);
+            }
+        });
+    }
+
+    private void fail(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        finish();
     }
 
     private void initViews() {
@@ -104,39 +119,46 @@ public class WriteReviewActivity extends AppCompatActivity {
             public void onSuccess(Restaurant r) {
                 restaurant = r;
                 tvRestaurantName.setText(r.getName());
-                String reviewId = getIntent().getStringExtra(EXTRA_REVIEW_ID);
-                if (reviewId == null) {
-                    btnPostReview.setEnabled(true);
-                    return;
-                }
-                DataRepository.getReview(reviewId, new DataRepository.Callback<Review>() {
+                DataRepository.Callback<Review> onReview = new DataRepository.Callback<Review>() {
                     @Override
                     public void onSuccess(Review review) {
-                        editingReview = review;
-                        selectedRating = review.getRating();
-                        updateStarRating(selectedRating);
-                        etReviewComment.setText(review.getComment());
-                        List<ReviewPhoto> photos = review.getPhotos();
-                        for (int i = 0; i < photoSlots.length && i < photos.size(); i++) photoSlots[i] = photos.get(i).getPhotoUrl();
-                        renderPhotoBoxes();
-                        btnPostReview.setText("Cập nhật đánh giá");
-                        btnPostReview.setEnabled(true);
+                        if (review != null) {
+                            startEditing(review);
+                        } else if (!"APPROVED".equals(r.getStatus())) {
+                            fail("Chỉ có thể đánh giá quán đã được duyệt");
+                        } else {
+                            btnPostReview.setEnabled(true);
+                        }
                     }
 
                     @Override
                     public void onError(String message) {
-                        Toast.makeText(WriteReviewActivity.this, message, Toast.LENGTH_SHORT).show();
-                        finish();
+                        fail(message);
                     }
-                });
+                };
+                // One review per user and restaurant: "write" opens the existing one for editing.
+                String reviewId = getIntent().getStringExtra(EXTRA_REVIEW_ID);
+                if (reviewId != null) DataRepository.getReview(reviewId, onReview);
+                else DataRepository.getMyReview(restaurantId, onReview);
             }
 
             @Override
             public void onError(String message) {
-                Toast.makeText(WriteReviewActivity.this, message, Toast.LENGTH_SHORT).show();
-                finish();
+                fail(message);
             }
         });
+    }
+
+    private void startEditing(Review review) {
+        editingReview = review;
+        selectedRating = review.getRating();
+        updateStarRating(selectedRating);
+        etReviewComment.setText(review.getComment());
+        List<ReviewPhoto> photos = review.getPhotos();
+        for (int i = 0; i < photoSlots.length && i < photos.size(); i++) photoSlots[i] = photos.get(i).getPhotoUrl();
+        renderPhotoBoxes();
+        btnPostReview.setText("Cập nhật đánh giá");
+        btnPostReview.setEnabled(true);
     }
 
     private void setupListeners() {

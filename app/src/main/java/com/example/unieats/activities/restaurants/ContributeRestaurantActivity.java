@@ -27,8 +27,8 @@ import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.CloudinaryManager;
 import com.example.unieats.helpers.DataRepository;
 import com.example.unieats.helpers.LocationHelper;
+import com.example.unieats.helpers.TextHelper;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -81,6 +81,10 @@ public class ContributeRestaurantActivity extends AppCompatActivity {
 
         initViews();
         setupListeners();
+        loadCategories();
+    }
+
+    private void loadCategories() {
         DataRepository.getCategories(new DataRepository.Callback<List<Category>>() {
             @Override
             public void onSuccess(List<Category> result) {
@@ -129,6 +133,7 @@ public class ContributeRestaurantActivity extends AppCompatActivity {
     private void showCategorySelectionDialog() {
         if (categories.isEmpty()) {
             Toast.makeText(this, "Đang tải danh mục, vui lòng thử lại", Toast.LENGTH_SHORT).show();
+            loadCategories(); // the first load may have failed
             return;
         }
         String[] names = new String[categories.size()];
@@ -260,9 +265,7 @@ public class ContributeRestaurantActivity extends AppCompatActivity {
     }
 
     static String slugify(String text) {
-        String s = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                .replace('đ', 'd').replace('Đ', 'D').toLowerCase(Locale.ROOT);
-        s = s.replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        String s = TextHelper.removeAccents(text).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         return s + "-" + Long.toString(System.currentTimeMillis() % 100000, 36);
     }
 }

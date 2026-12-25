@@ -13,7 +13,7 @@ Nền tảng: **Android (Java)**
 ## 2. Các chức năng chính
 - **Khám phá & Trang chủ:** Hiển thị quán ăn nổi bật, quán được đánh giá cao và phân loại theo danh mục ẩm thực (Cơm, Bún/Phở, Đồ ăn vặt, Cafe, BBQ/Nướng).
 - **Tìm kiếm:** Tìm kiếm quán ăn nhanh chóng theo từ khóa, danh mục món ăn và khu vực.
-- **Chi tiết quán ăn:** Xem thông tin địa chỉ, giờ mở cửa, mức giá, thực đơn và các chương trình ưu đãi.
+- **Chi tiết quán ăn:** Xem thông tin địa chỉ, giờ mở cửa, mức giá và thực đơn.
 - **Đánh giá & Bình luận:** Đọc phản hồi thực tế và chia sẻ trải nghiệm, chấm điểm sao cho quán ăn.
 - **Tài khoản cá nhân:** Quản lý thông tin cá nhân, xem lịch sử ăn uống và danh sách quán ăn đã lưu.
 - **Đóng góp quán mới:** Cho phép người dùng gửi thông tin quán ăn mới vào hệ thống.
@@ -23,7 +23,7 @@ Nền tảng: **Android (Java)**
 ## 3. Công nghệ và môi trường phát triển
 - **Ngôn ngữ:** Java
 - **IDE:** Android Studio
-- **Min SDK:** Android 7.0 (API 24) / **Target SDK:** Android 14 (API 34)
+- **Min SDK:** Android 7.0 (API 24) / **Target SDK:** Android 16 (API 36)
 - **Kiến trúc & Thư viện:** Android Jetpack, RecyclerView, CardView, ConstraintLayout.
 
 ---
@@ -55,5 +55,5 @@ Toàn bộ icon trong giao diện ứng dụng được sử dụng dưới đ�
 - **Firebase Authentication** (Email/Password): đăng ký, đăng nhập, gửi email đặt lại mật khẩu; tài khoản bị khóa (`active = false`) sẽ bị đăng xuất.
 - **Cloud Firestore**: `users` (+ `saved_restaurants`), `categories`, `restaurants` (+ `menus`), `reviews` (ảnh nhúng trong review), `contributions`. Mọi màn hình đọc/ghi qua `helpers/DataRepository.java`.
 - **Cloudinary**: ảnh bìa, ảnh thực đơn, ảnh đánh giá tải lên qua upload preset **unsigned** `unieats_unsigned` (thư mục `unieats/`); API secret không nằm trong APK.
-- **Luật bảo mật**: `firestore.rules` — dán vào *Firebase Console → Firestore → Rules → Publish*.
-- **Dữ liệu mẫu**: `python tools/seed/seed_firestore.py` (chạy lại được, ghi đè theo ID cố định). Chạy **trước** khi publish rules. Tài khoản mẫu (mật khẩu `UniEats@2026`): `admin@unieats.app` (ADMIN), `user@unieats.app`, `user2@unieats.app`.
+- **Luật bảo mật**: `firestore.rules` — dán vào *Firebase Console → Firestore → Rules → Publish*. Publish **cùng lúc** với bản app tương ứng: app và luật phải khớp nhau thì mới gửi/sửa/xóa đánh giá được. Kiểm tra luật trên máy bằng `python tools/test_rules.py` (cách chạy ở đầu file).
+- **Dữ liệu mẫu**: `python tools/seed/seed_firestore.py` (chạy lại được, ghi đè theo ID cố định). Chạy **trước** khi publish rules. Phải đặt mật khẩu tài khoản mẫu qua biến môi trường `UNIEATS_SEED_PASSWORD` (không ghi mật khẩu vào repo). Tài khoản mẫu: `admin@unieats.app` (ADMIN), `user@unieats.app`, `user2@unieats.app`.

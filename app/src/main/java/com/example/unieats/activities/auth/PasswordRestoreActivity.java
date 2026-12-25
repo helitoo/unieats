@@ -1,6 +1,5 @@
 package com.example.unieats.activities.auth;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Patterns;
 import android.widget.Button;
@@ -67,10 +66,6 @@ public class PasswordRestoreActivity extends AppCompatActivity {
             });
         });
 
-        tvBackToLogin.setOnClickListener(v -> {
-            Intent intent = new Intent(PasswordRestoreActivity.this, SigninActivity.class);
-            startActivity(intent);
-            finish();
-        });
+        tvBackToLogin.setOnClickListener(v -> finish()); // back to sign-in, or to the profile when signed in
     }
 }

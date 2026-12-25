@@ -101,8 +101,8 @@ public class ManageUserAdapter extends RecyclerView.Adapter<ManageUserAdapter.Vi
                 public void onSuccess(Void result) {
                     holder.btnToggleStatus.setEnabled(true);
                     user.setActive(target);
-                    int pos = holder.getBindingAdapterPosition();
-                    if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
+                    int pos = userList.indexOf(user); // the holder may show another user by now
+                    if (pos >= 0) notifyItemChanged(pos);
                     if (changedListener != null) changedListener.onUserChanged();
                 }
 

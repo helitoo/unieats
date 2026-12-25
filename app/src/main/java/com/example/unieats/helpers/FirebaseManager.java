@@ -1,11 +1,18 @@
 package com.example.unieats.helpers;
 
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 public class FirebaseManager {
+
+    public static final String OFFLINE_MESSAGE = "Không có kết nối mạng, vui lòng thử lại";
 
     private static FirebaseManager instance;
     private final FirebaseAuth auth;
@@ -21,6 +28,14 @@ public class FirebaseManager {
             instance = new FirebaseManager();
         }
         return instance;
+    }
+
+    /** Without a network, Firestore and Cloudinary queue the work and never call back, so callers must fail fast. */
+    public static boolean isOffline() {
+        ConnectivityManager cm = (ConnectivityManager) FirebaseApp.getInstance().getApplicationContext()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
     }
 
     // --- AUTHENTICATION ---

@@ -1,12 +1,17 @@
 package com.example.unieats.helpers;
 
+import android.os.SystemClock;
+import android.util.Log;
+
 import com.example.unieats.entities.Category;
 import com.example.unieats.entities.Contribution;
+import com.example.unieats.entities.Menu;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.entities.Review;
 import com.example.unieats.entities.User;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
@@ -14,7 +19,6 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
@@ -38,6 +42,11 @@ public final class DataRepository {
         void onError(String message);
     }
 
+    // Home, Search and Trending all show this list; without a cache every tab switch re-reads every restaurant.
+    private static final long APPROVED_TTL_MS = 3 * 60_000;
+    private static List<Restaurant> approvedCache;
+    private static long approvedAt;
+
     private static User currentUser;
 
     private DataRepository() {
@@ -47,11 +56,43 @@ public final class DataRepository {
         return FirebaseManager.getInstance();
     }
 
+    /** Reports the error and returns true when a write cannot reach the server now. */
+    private static boolean offline(Callback<?> cb) {
+        if (!FirebaseManager.isOffline()) return false;
+        cb.onError(FirebaseManager.OFFLINE_MESSAGE);
+        return true;
+    }
+
+    /** Null when the document is missing or has a field of the wrong type: one bad document must not crash a screen. */
+    private static <T> T parse(DocumentSnapshot doc, Class<T> type) {
+        try {
+            return doc.toObject(type);
+        } catch (RuntimeException e) {
+            Log.w("DataRepository", "Skipping malformed " + doc.getReference().getPath(), e);
+            return null;
+        }
+    }
+
+    private static <T> List<T> parseAll(QuerySnapshot snap, Class<T> type) {
+        List<T> list = new ArrayList<>();
+        for (QueryDocumentSnapshot d : snap) {
+            T item = parse(d, type);
+            if (item != null) list.add(item);
+        }
+        return list;
+    }
+
     // ------------------------------------------------------------------ SESSION / AUTH
 
     /** Profile of the signed-in user, cached after signIn/signUp/loadCurrentUser. */
     public static User getCachedUser() {
         return currentUser;
+    }
+
+    /** The cached profile, or loads it: the cache is empty after Android restarts the process or a failed load. */
+    public static void requireUser(Callback<User> cb) {
+        if (currentUser != null) cb.onSuccess(currentUser);
+        else loadCurrentUser(cb);
     }
 
     /** Reads users/{uid}; creates it if missing; rejects (and signs out) a disabled account. */
@@ -63,7 +104,11 @@ public final class DataRepository {
         }
         DocumentReference ref = fm().getUsersRef().document(fu.getUid());
         ref.get().addOnSuccessListener(doc -> {
-            User user = doc.exists() ? doc.toObject(User.class) : null;
+            User user = parse(doc, User.class);
+            if (user == null && doc.exists()) {
+                cb.onError("Hồ sơ tài khoản bị lỗi dữ liệu. Vui lòng liên hệ quản trị viên.");
+                return;
+            }
             if (user == null) {
                 String name = fu.getDisplayName() != null ? fu.getDisplayName() : "Người dùng";
                 User created = new User(fu.getUid(), name, fu.getEmail(), null, "USER");
@@ -113,6 +158,7 @@ public final class DataRepository {
     }
 
     public static void updateProfile(String name, String phone, Callback<User> cb) {
+        if (offline(cb)) return;
         String uid = fm().getUid();
         if (uid == null) {
             cb.onError("Chưa đăng nhập");
@@ -142,7 +188,7 @@ public final class DataRepository {
 
     public static void getCategories(Callback<List<Category>> cb) {
         fm().getCategoriesRef().orderBy("categoryId").get()
-                .addOnSuccessListener(snap -> cb.onSuccess(snap.toObjects(Category.class)))
+                .addOnSuccessListener(snap -> cb.onSuccess(parseAll(snap, Category.class)))
                 .addOnFailureListener(e -> cb.onError(message(e)));
     }
 
@@ -150,7 +196,22 @@ public final class DataRepository {
 
     /** Restaurants visible to everyone (status APPROVED). */
     public static void getApprovedRestaurants(Callback<List<Restaurant>> cb) {
-        queryRestaurants(fm().getRestaurantsRef().whereEqualTo("status", "APPROVED"), cb);
+        if (approvedCache != null && SystemClock.elapsedRealtime() - approvedAt < APPROVED_TTL_MS) {
+            cb.onSuccess(new ArrayList<>(approvedCache)); // a copy: screens sort their list in place
+            return;
+        }
+        fm().getRestaurantsRef().whereEqualTo("status", "APPROVED").get().addOnSuccessListener(snap -> {
+            List<Restaurant> list = toRestaurants(snap);
+            // Without a connection Firestore answers from its local copy, which may be empty or incomplete.
+            if (!snap.getMetadata().isFromCache()) {
+                approvedCache = list;
+                approvedAt = SystemClock.elapsedRealtime();
+            } else if (list.isEmpty()) {
+                cb.onError(FirebaseManager.OFFLINE_MESSAGE);
+                return;
+            }
+            cb.onSuccess(new ArrayList<>(list));
+        }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     /** Every restaurant, for moderation. */
@@ -164,27 +225,26 @@ public final class DataRepository {
     }
 
     private static void queryRestaurants(Query query, Callback<List<Restaurant>> cb) {
-        query.get().addOnSuccessListener(snap -> {
-            List<Restaurant> list = toRestaurants(snap);
-            // Newest first; sorted here so no composite index is needed.
-            Collections.sort(list, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
-            cb.onSuccess(list);
-        }).addOnFailureListener(e -> cb.onError(message(e)));
+        query.get().addOnSuccessListener(snap -> cb.onSuccess(toRestaurants(snap)))
+                .addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     private static List<Restaurant> toRestaurants(QuerySnapshot snap) {
         List<Restaurant> list = new ArrayList<>();
         for (QueryDocumentSnapshot d : snap) {
-            Restaurant r = d.toObject(Restaurant.class);
+            Restaurant r = parse(d, Restaurant.class);
+            if (r == null) continue;
             r.setRestaurantId(d.getId());
             list.add(r);
         }
+        // Newest first; sorted here so no composite index is needed.
+        Collections.sort(list, (a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
         return list;
     }
 
     public static void getRestaurant(String id, Callback<Restaurant> cb) {
         fm().getRestaurantsRef().document(id).get().addOnSuccessListener(doc -> {
-            Restaurant r = doc.exists() ? doc.toObject(Restaurant.class) : null;
+            Restaurant r = parse(doc, Restaurant.class);
             if (r == null) {
                 cb.onError("Quán ăn không tồn tại hoặc đã bị xóa");
                 return;
@@ -194,8 +254,15 @@ public final class DataRepository {
         }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
+    public static void getMenus(String restaurantId, Callback<List<Menu>> cb) {
+        fm().getMenusRef(restaurantId).get()
+                .addOnSuccessListener(snap -> cb.onSuccess(parseAll(snap, Menu.class)))
+                .addOnFailureListener(e -> cb.onError(message(e)));
+    }
+
     /** Moderation: changes the restaurant status and mirrors APPROVED/REJECTED onto its contribution. */
     public static void updateRestaurantStatus(String restaurantId, String status, Callback<Void> cb) {
+        if (offline(cb)) return;
         fm().getContributionsRef().whereEqualTo("restaurantId", restaurantId).get()
                 .addOnSuccessListener(contribs -> {
                     WriteBatch batch = fm().getDb().batch();
@@ -204,14 +271,18 @@ public final class DataRepository {
                     if ("APPROVED".equals(status) || "REJECTED".equals(status)) {
                         for (QueryDocumentSnapshot c : contribs) batch.update(c.getReference(), "status", status);
                     }
-                    batch.commit().addOnSuccessListener(v -> cb.onSuccess(null))
+                    batch.commit().addOnSuccessListener(v -> {
+                        approvedCache = null;
+                        cb.onSuccess(null);
+                    })
                             .addOnFailureListener(e -> cb.onError(message(e)));
                 })
                 .addOnFailureListener(e -> cb.onError(message(e)));
     }
 
-    /** Owner deletes their restaurant together with its reviews, menus and their contribution record. */
+    /** Contributor deletes their unpublished restaurant together with its reviews, menus and their contribution record. */
     public static void deleteRestaurant(String restaurantId, Callback<Void> cb) {
+        if (offline(cb)) return;
         DocumentReference ref = fm().getRestaurantsRef().document(restaurantId);
         Task<QuerySnapshot> reviews = fm().getReviewsRef().whereEqualTo("restaurantId", restaurantId).get();
         Task<QuerySnapshot> menus = fm().getMenusRef(restaurantId).get();
@@ -224,13 +295,17 @@ public final class DataRepository {
                 for (DocumentSnapshot d : ((QuerySnapshot) o).getDocuments()) batch.delete(d.getReference());
             }
             batch.delete(ref);
-            batch.commit().addOnSuccessListener(v -> cb.onSuccess(null))
+            batch.commit().addOnSuccessListener(v -> {
+                approvedCache = null;
+                cb.onSuccess(null);
+            })
                     .addOnFailureListener(e -> cb.onError(message(e)));
         }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     /** Creates a PENDING restaurant and the contribution record pointing to it, atomically. */
     public static void contributeRestaurant(Restaurant restaurant, Contribution contribution, Callback<String> cb) {
+        if (offline(cb)) return;
         String uid = fm().getUid();
         if (uid == null) {
             cb.onError("Vui lòng đăng nhập để đóng góp");
@@ -271,6 +346,7 @@ public final class DataRepository {
     }
 
     public static void setSaved(String restaurantId, boolean save, Callback<Void> cb) {
+        if (offline(cb)) return;
         String uid = fm().getUid();
         if (uid == null) {
             cb.onError("Vui lòng đăng nhập");
@@ -306,7 +382,7 @@ public final class DataRepository {
                         for (Task<?> t : done) {
                             if (!t.isSuccessful()) continue;
                             DocumentSnapshot d = (DocumentSnapshot) t.getResult();
-                            Restaurant r = d.exists() ? d.toObject(Restaurant.class) : null;
+                            Restaurant r = parse(d, Restaurant.class);
                             if (r == null) continue;
                             r.setRestaurantId(d.getId());
                             list.add(r);
@@ -331,7 +407,8 @@ public final class DataRepository {
         query.get().addOnSuccessListener(snap -> {
             List<Review> list = new ArrayList<>();
             for (QueryDocumentSnapshot d : snap) {
-                Review r = d.toObject(Review.class);
+                Review r = parse(d, Review.class);
+                if (r == null) continue;
                 r.setReviewId(d.getId());
                 list.add(r);
             }
@@ -340,9 +417,25 @@ public final class DataRepository {
         }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
+    /** The current user's review of a restaurant, or null when there is none yet. */
+    public static void getMyReview(String restaurantId, Callback<Review> cb) {
+        Query mine = fm().getReviewsRef().whereEqualTo("restaurantId", restaurantId).whereEqualTo("userId", fm().getUid());
+        queryReviews(mine, new Callback<List<Review>>() {
+            @Override
+            public void onSuccess(List<Review> list) {
+                cb.onSuccess(list.isEmpty() ? null : list.get(0));
+            }
+
+            @Override
+            public void onError(String message) {
+                cb.onError(message);
+            }
+        });
+    }
+
     public static void getReview(String reviewId, Callback<Review> cb) {
         fm().getReviewsRef().document(reviewId).get().addOnSuccessListener(doc -> {
-            Review r = doc.exists() ? doc.toObject(Review.class) : null;
+            Review r = parse(doc, Review.class);
             if (r == null) {
                 cb.onError("Đánh giá không tồn tại");
                 return;
@@ -354,12 +447,15 @@ public final class DataRepository {
 
     /**
      * Creates (reviewId == null) or updates a review and keeps the restaurant's
-     * ratingAvg / reviewCount consistent in the same transaction.
+     * ratingAvg / reviewCount consistent in the same transaction. firestore.rules verifies the new stats
+     * against the review named by lastReviewId, and requires the id below (one review per user and restaurant).
      */
     public static void saveReview(Review review, Callback<Void> cb) {
+        if (offline(cb)) return;
         DocumentReference restRef = fm().getRestaurantsRef().document(review.getRestaurantId());
         boolean isNew = review.getReviewId() == null;
-        DocumentReference revRef = isNew ? fm().getReviewsRef().document() : fm().getReviewsRef().document(review.getReviewId());
+        DocumentReference revRef = fm().getReviewsRef().document(
+                isNew ? review.getRestaurantId() + "_" + review.getUserId() : review.getReviewId());
         long now = System.currentTimeMillis();
 
         fm().getDb().runTransaction(tx -> {
@@ -371,11 +467,16 @@ public final class DataRepository {
             int count = rest.getLong("reviewCount") != null ? rest.getLong("reviewCount").intValue() : 0;
 
             if (isNew) {
+                if (tx.get(revRef).exists()) { // posted from another device after this screen opened
+                    throw new FirebaseFirestoreException("Bạn đã đánh giá quán này rồi. Hãy mở lại để sửa đánh giá cũ.",
+                            FirebaseFirestoreException.Code.ALREADY_EXISTS);
+                }
                 review.setReviewId(revRef.getId());
                 review.setCreatedAt(now);
                 review.setUpdatedAt(now);
                 tx.set(revRef, review);
-                tx.update(restRef, "ratingAvg", RatingMath.add(avg, count, review.getRating()), "reviewCount", count + 1);
+                tx.update(restRef, "ratingAvg", RatingMath.add(avg, count, review.getRating()),
+                        "reviewCount", count + 1, "lastReviewId", revRef.getId());
             } else {
                 DocumentSnapshot old = tx.get(revRef);
                 if (!old.exists()) {
@@ -388,13 +489,18 @@ public final class DataRepository {
                 data.put("photos", review.getPhotos());
                 data.put("updatedAt", now);
                 tx.update(revRef, data);
-                tx.update(restRef, "ratingAvg", RatingMath.edit(avg, count, oldRating, review.getRating()));
+                tx.update(restRef, "ratingAvg", RatingMath.edit(avg, count, oldRating, review.getRating()),
+                        "lastReviewId", revRef.getId());
             }
             return null;
-        }).addOnSuccessListener(v -> cb.onSuccess(null)).addOnFailureListener(e -> cb.onError(message(e)));
+        }).addOnSuccessListener(v -> {
+            approvedCache = null;
+            cb.onSuccess(null);
+        }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     public static void deleteReview(Review review, Callback<Void> cb) {
+        if (offline(cb)) return;
         DocumentReference restRef = fm().getRestaurantsRef().document(review.getRestaurantId());
         DocumentReference revRef = fm().getReviewsRef().document(review.getReviewId());
         fm().getDb().runTransaction(tx -> {
@@ -405,15 +511,20 @@ public final class DataRepository {
                 double avg = rest.getDouble("ratingAvg") != null ? rest.getDouble("ratingAvg") : 0;
                 int count = rest.getLong("reviewCount") != null ? rest.getLong("reviewCount").intValue() : 0;
                 int rating = rev.getLong("rating") != null ? rev.getLong("rating").intValue() : 0;
-                tx.update(restRef, "ratingAvg", RatingMath.remove(avg, count, rating), "reviewCount", Math.max(0, count - 1));
+                tx.update(restRef, "ratingAvg", RatingMath.remove(avg, count, rating),
+                        "reviewCount", Math.max(0, count - 1), "lastReviewId", revRef.getId());
             }
             tx.delete(revRef);
             return null;
-        }).addOnSuccessListener(v -> cb.onSuccess(null)).addOnFailureListener(e -> cb.onError(message(e)));
+        }).addOnSuccessListener(v -> {
+            approvedCache = null;
+            cb.onSuccess(null);
+        }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     /** Toggles the current user's like; returns true when the review is now liked. */
     public static void toggleLike(Review review, Callback<Boolean> cb) {
+        if (offline(cb)) return;
         String uid = fm().getUid();
         if (uid == null) {
             cb.onError("Vui lòng đăng nhập");
@@ -421,15 +532,22 @@ public final class DataRepository {
         }
         DocumentReference ref = fm().getReviewsRef().document(review.getReviewId());
         boolean like = !review.getLikedBy().contains(uid);
-        ref.update("likedBy", like ? FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
-                        "likeCount", FieldValue.increment(like ? 1 : -1))
-                .addOnSuccessListener(v -> {
-                    if (like) review.getLikedBy().add(uid);
-                    else review.getLikedBy().remove(uid);
-                    review.setLikeCount(Math.max(0, review.getLikeCount() + (like ? 1 : -1)));
-                    cb.onSuccess(like);
-                })
-                .addOnFailureListener(e -> cb.onError(message(e)));
+        // Rebuilt from the server's list so the counter always equals it, as firestore.rules requires.
+        fm().getDb().runTransaction(tx -> {
+            Review current = parse(tx.get(ref), Review.class);
+            if (current == null) {
+                throw new FirebaseFirestoreException("Đánh giá không tồn tại", FirebaseFirestoreException.Code.NOT_FOUND);
+            }
+            List<String> likedBy = current.getLikedBy();
+            likedBy.removeAll(Collections.singleton(uid));
+            if (like) likedBy.add(uid);
+            tx.update(ref, "likedBy", likedBy, "likeCount", likedBy.size());
+            return likedBy;
+        }).addOnSuccessListener(likedBy -> {
+            review.setLikedBy(likedBy);
+            review.setLikeCount(likedBy.size());
+            cb.onSuccess(like);
+        }).addOnFailureListener(e -> cb.onError(message(e)));
     }
 
     // ------------------------------------------------------------------ USERS (ADMIN)
@@ -438,7 +556,8 @@ public final class DataRepository {
         fm().getUsersRef().get().addOnSuccessListener(snap -> {
             List<User> list = new ArrayList<>();
             for (QueryDocumentSnapshot d : snap) {
-                User u = d.toObject(User.class);
+                User u = parse(d, User.class);
+                if (u == null) continue;
                 u.setUserId(d.getId());
                 list.add(u);
             }
@@ -448,6 +567,7 @@ public final class DataRepository {
     }
 
     public static void setUserActive(String uid, boolean active, Callback<Void> cb) {
+        if (offline(cb)) return;
         fm().getUsersRef().document(uid).update("active", active, "updatedAt", System.currentTimeMillis())
                 .addOnSuccessListener(v -> cb.onSuccess(null))
                 .addOnFailureListener(e -> cb.onError(message(e)));
@@ -460,10 +580,11 @@ public final class DataRepository {
         if (e instanceof FirebaseAuthInvalidCredentialsException) return "Email hoặc mật khẩu không đúng";
         if (e instanceof FirebaseAuthUserCollisionException) return "Email này đã được đăng ký";
         if (e instanceof FirebaseAuthWeakPasswordException) return "Mật khẩu quá yếu (tối thiểu 6 ký tự)";
+        if (e instanceof FirebaseNetworkException) return FirebaseManager.OFFLINE_MESSAGE;
         if (e instanceof FirebaseFirestoreException) {
             FirebaseFirestoreException.Code code = ((FirebaseFirestoreException) e).getCode();
             if (code == FirebaseFirestoreException.Code.PERMISSION_DENIED) return "Bạn không có quyền thực hiện thao tác này";
-            if (code == FirebaseFirestoreException.Code.UNAVAILABLE) return "Không có kết nối mạng, vui lòng thử lại";
+            if (code == FirebaseFirestoreException.Code.UNAVAILABLE) return FirebaseManager.OFFLINE_MESSAGE;
         }
         return e.getMessage() != null ? e.getMessage() : "Đã xảy ra lỗi, vui lòng thử lại";
     }

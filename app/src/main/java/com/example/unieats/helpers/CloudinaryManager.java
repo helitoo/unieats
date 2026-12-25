@@ -53,23 +53,34 @@ public class CloudinaryManager {
                 .unsigned(UPLOAD_PRESET)
                 .option("folder", "unieats/" + (folder != null ? folder : "general"))
                 .callback(new UploadCallback() {
+                    // The SDK may re-run a failed upload later; reporting it again would post the review/restaurant twice.
+                    private boolean reported = false;
+
+                    private void reportOnce(Runnable outcome) {
+                        MAIN.post(() -> {
+                            if (reported) return;
+                            reported = true;
+                            outcome.run();
+                        });
+                    }
+
                     @Override public void onStart(String requestId) {}
                     @Override public void onProgress(String requestId, long bytes, long totalBytes) {}
 
                     @Override
                     public void onSuccess(String requestId, Map resultData) {
                         String url = (String) resultData.get("secure_url");
-                        MAIN.post(() -> listener.onSuccess(url));
+                        reportOnce(() -> listener.onSuccess(url));
                     }
 
                     @Override
                     public void onError(String requestId, ErrorInfo error) {
-                        MAIN.post(() -> listener.onError(error.getDescription()));
+                        reportOnce(() -> listener.onError(error.getDescription()));
                     }
 
                     @Override
                     public void onReschedule(String requestId, ErrorInfo error) {
-                        MAIN.post(() -> listener.onError("Upload rescheduled: " + error.getDescription()));
+                        reportOnce(() -> listener.onError(FirebaseManager.OFFLINE_MESSAGE));
                     }
                 })
                 .dispatch(context.getApplicationContext());
@@ -77,6 +88,10 @@ public class CloudinaryManager {
 
     /** Upload several images sequentially; result URLs keep the input order. Empty input succeeds immediately. */
     public static void uploadImages(Context context, List<Uri> uris, String folder, MultiUploadListener listener) {
+        if (!uris.isEmpty() && FirebaseManager.isOffline()) {
+            listener.onError(FirebaseManager.OFFLINE_MESSAGE);
+            return;
+        }
         uploadNext(context, new ArrayList<>(uris), 0, folder, new ArrayList<>(), listener);
     }
 

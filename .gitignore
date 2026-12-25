@@ -13,3 +13,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# JVM crash dumps and LaTeX build files
+hs_err_pid*.log
+replay_pid*.log
+/report/**/*.aux
+/report/**/*.log
+/report/**/*.nav
+/report/**/*.snm
+/report/**/*.toc
+/report/**/*.out
+/report/**/*.vrb

@@ -1,7 +1,7 @@
 """Seed UniEats demo data into Firebase (Auth + Firestore) and Cloudinary.
 
 Run once, BEFORE publishing firestore.rules (the strict rules forbid making an account ADMIN):
-    python tools/seed/seed_firestore.py
+    set UNIEATS_SEED_PASSWORD, then: python tools/seed/seed_firestore.py
 
 Idempotent: documents use fixed IDs and uploaded image URLs are cached in uploaded.json,
 so re-running overwrites the same records instead of duplicating them.
@@ -21,7 +21,7 @@ API_KEY = "AIzaSyCrl54yR05wzPD5fwGkMKYq5yt5e9mYaAI"          # from app/google-s
 PROJECT = "unieats-fa66b"
 CLOUD_NAME = "yugz9lo6"
 UPLOAD_PRESET = "unieats_unsigned"
-PASSWORD = os.environ.get("UNIEATS_SEED_PASSWORD", "UniEats@2026")
+PASSWORD = os.environ.get("UNIEATS_SEED_PASSWORD")  # never commit it: one of the accounts is ADMIN
 FS = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"
 
 ACCOUNTS = {
@@ -152,10 +152,12 @@ def upload(filename, cache):
 
 
 def avg(ratings):
-    return round(sum(ratings) / len(ratings), 1) if ratings else 0.0
+    return sum(ratings) / len(ratings) if ratings else 0.0
 
 
 def main():
+    if not PASSWORD:
+        sys.exit("Set the UNIEATS_SEED_PASSWORD environment variable first.")
     now = int(time.time() * 1000)
     cache_path = os.path.join(HERE, "uploaded.json")
     cache = json.load(open(cache_path, encoding="utf-8")) if os.path.exists(cache_path) else {}
@@ -223,7 +225,7 @@ def main():
             put(users[who]["token"], f"users/{users[who]['uid']}/saved_restaurants/{rid}",
                 {"restaurantId": rid, "createdAt": now - k})
 
-    print("Done. Accounts (password: %s):" % PASSWORD)
+    print("Done. Accounts (password: UNIEATS_SEED_PASSWORD):")
     for key, (email, _, role, _) in ACCOUNTS.items():
         print(f"  {role:<5} {email}")
 

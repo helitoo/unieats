@@ -18,13 +18,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.unieats.R;
+import com.example.unieats.adapters.MenuAdapter;
 import com.example.unieats.adapters.RestaurantImageAdapter;
+import com.example.unieats.entities.Menu;
 import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.DataRepository;
 import com.example.unieats.helpers.FooterHelper;
 import com.example.unieats.helpers.ImageHelper;
 
 import java.text.DecimalFormat;
+import java.util.List;
 import java.util.Locale;
 
 public class DetailRestaurantActivity extends AppCompatActivity {
@@ -34,9 +37,9 @@ public class DetailRestaurantActivity extends AppCompatActivity {
     private ImageView tvBack, tvBookmark, ivCover;
     private TextView tvDetailName, tvDetailAddress, tvDetailOpeningTime, tvDetailPriceRange;
     private TextView tvRatingScore, tvReviewCountText, tvPhotosCount;
-    private View cvRatingCard, llWriteReviewPrompt;
+    private View cvRatingCard, llWriteReviewPrompt, llMenuSection;
     private Button btnSubmitReview, btnDirections;
-    private RecyclerView rvAttachedPhotos;
+    private RecyclerView rvAttachedPhotos, rvMenu;
 
     private String restaurantId;
     private Restaurant currentRestaurant;
@@ -88,6 +91,10 @@ public class DetailRestaurantActivity extends AppCompatActivity {
         btnDirections = findViewById(R.id.btnDirections);
         rvAttachedPhotos = findViewById(R.id.rvAttachedPhotos);
 
+        llMenuSection = findViewById(R.id.llMenuSection);
+        rvMenu = findViewById(R.id.rvMenu);
+        rvMenu.setLayoutManager(new LinearLayoutManager(this));
+
         rvAttachedPhotos.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
     }
 
@@ -95,6 +102,7 @@ public class DetailRestaurantActivity extends AppCompatActivity {
         DataRepository.getRestaurant(restaurantId, new DataRepository.Callback<Restaurant>() {
             @Override
             public void onSuccess(Restaurant r) {
+                if (isDestroyed()) return; // Glide throws on a destroyed activity
                 currentRestaurant = r;
                 bindRestaurant(r);
             }
@@ -103,6 +111,19 @@ public class DetailRestaurantActivity extends AppCompatActivity {
             public void onError(String message) {
                 Toast.makeText(DetailRestaurantActivity.this, message, Toast.LENGTH_SHORT).show();
                 finish();
+            }
+        });
+
+        DataRepository.getMenus(restaurantId, new DataRepository.Callback<List<Menu>>() {
+            @Override
+            public void onSuccess(List<Menu> menus) {
+                llMenuSection.setVisibility(menus.isEmpty() ? View.GONE : View.VISIBLE);
+                rvMenu.setAdapter(new MenuAdapter(menus));
+            }
+
+            @Override
+            public void onError(String message) {
+                // The section stays hidden; getRestaurant above already reports connection problems.
             }
         });
 

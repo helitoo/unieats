@@ -52,12 +52,22 @@ public class EditProfileActivity extends AppCompatActivity {
     }
 
     private void loadProfileData() {
-        User u = DataRepository.getCachedUser();
-        if (u != null) {
-            etName.setText(u.getName());
-            etEmail.setText(u.getEmail());
-            etPhone.setText(u.getPhone());
-        }
+        btnSave.setEnabled(false); // saving before the profile is loaded would erase the phone number
+        DataRepository.requireUser(new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User u) {
+                etName.setText(u.getName());
+                etEmail.setText(u.getEmail());
+                etPhone.setText(u.getPhone());
+                btnSave.setEnabled(true);
+            }
+
+            @Override
+            public void onError(String message) {
+                Toast.makeText(EditProfileActivity.this, message, Toast.LENGTH_LONG).show();
+                finish();
+            }
+        });
     }
 
     private void setupListeners() {

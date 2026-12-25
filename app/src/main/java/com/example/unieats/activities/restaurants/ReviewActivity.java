@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.unieats.R;
 import com.example.unieats.adapters.ReviewAdapter;
 import com.example.unieats.entities.Review;
+import com.example.unieats.entities.User;
 import com.example.unieats.helpers.DataRepository;
 
 import java.util.List;
@@ -68,6 +69,21 @@ public class ReviewActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (restaurantId == null) return;
+        // The profile decides whether moderator actions show; reviews are listed even when it cannot be loaded.
+        DataRepository.requireUser(new DataRepository.Callback<User>() {
+            @Override
+            public void onSuccess(User user) {
+                loadReviews();
+            }
+
+            @Override
+            public void onError(String message) {
+                loadReviews();
+            }
+        });
+    }
+
+    private void loadReviews() {
         DataRepository.getReviewsForRestaurant(restaurantId, new DataRepository.Callback<List<Review>>() {
             @Override
             public void onSuccess(List<Review> reviews) {

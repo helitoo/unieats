@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -30,6 +31,8 @@ import com.example.unieats.helpers.LocationHelper;
 import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String STATE_TAB = "tab";
 
     private FooterHelper.Tab currentTab = FooterHelper.Tab.HOME;
 
@@ -59,13 +62,17 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
 
+        if (savedInstanceState != null) {
+            currentTab = FooterHelper.Tab.valueOf(savedInstanceState.getString(STATE_TAB, currentTab.name()));
+        }
         FooterHelper.setupFooter(this, currentTab);
 
         // Re-check the profile on every cold start: a disabled account is signed out here.
         DataRepository.loadCurrentUser(new DataRepository.Callback<User>() {
             @Override
             public void onSuccess(User user) {
-                handleIntent(getIntent());
+                if (isDestroyed()) return;
+                showFirstTab();
                 if (!LocationHelper.hasPermission(MainActivity.this)) {
                     locationPermission.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION});
                 }
@@ -73,9 +80,11 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onError(String message) {
+                if (isDestroyed()) return;
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-                DataRepository.signOut();
-                AuthManager.goToSignin(MainActivity.this);
+                // A disabled account is already signed out; a temporary failure must not log the user out.
+                if (AuthManager.isLoggedIn(MainActivity.this)) showFirstTab();
+                else AuthManager.goToSignin(MainActivity.this);
             }
         });
     }
@@ -85,6 +94,17 @@ public class MainActivity extends AppCompatActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleIntent(intent);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_TAB, currentTab.name());
+    }
+
+    /** Opens the tab the intent asks for, unless Android already restored the one the user was on. */
+    private void showFirstTab() {
+        if (getSupportFragmentManager().findFragmentById(R.id.fragment_container) == null) handleIntent(getIntent());
     }
 
     private void handleIntent(Intent intent) {
@@ -138,6 +158,6 @@ public class MainActivity extends AppCompatActivity {
         FragmentManager fragmentManager = getSupportFragmentManager();
         fragmentManager.beginTransaction()
                 .replace(R.id.fragment_container, fragment)
-                .commit();
+                .commitAllowingStateLoss(); // the profile may arrive after the user pressed Home
     }
 }

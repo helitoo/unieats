@@ -86,7 +86,7 @@ public class ProfileFragment extends Fragment {
             public void onError(String message) {
                 if (!isAdded()) return;
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
-                AuthManager.logout(requireActivity());
+                if (!AuthManager.isLoggedIn(requireContext())) AuthManager.goToSignin(requireActivity());
             }
         });
     }

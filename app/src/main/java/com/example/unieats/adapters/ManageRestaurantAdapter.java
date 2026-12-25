@@ -119,8 +119,8 @@ public class ManageRestaurantAdapter extends RecyclerView.Adapter<ManageRestaura
             public void onSuccess(Void result) {
                 setButtonsEnabled(holder, true);
                 item.setStatus(status);
-                int pos = holder.getBindingAdapterPosition();
-                if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos);
+                int pos = restaurantList.indexOf(item); // the holder may show another restaurant by now
+                if (pos >= 0) notifyItemChanged(pos);
                 if (statusChangeListener != null) statusChangeListener.onStatusChanged();
             }
 

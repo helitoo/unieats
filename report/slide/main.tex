@@ -377,7 +377,7 @@ Collection & Quy tắc chính\\
 Hạng mục & Cách kiểm tra & Kết quả\\
 \midrule
 Biên dịch & \code{./gradlew assembleDebug} & \good{Thành công}\\
-Unit test & \code{RatingAndHoursTest}: thêm, sửa, xóa đánh giá giữ đúng điểm trung bình; làm tròn 1 chữ số & \good{Đạt}\\
+Unit test & \code{RatingAndHoursTest}: thêm, sửa, xóa đánh giá giữ đúng điểm trung bình; giờ mở cửa; tìm kiếm không dấu & \good{Đạt}\\
 Firebase Auth & Đăng ký, đăng nhập, xóa tài khoản thử qua REST API & \good{Đạt}\\
 Firestore & Truy vấn \code{status = APPROVED} trả về 5 quán, rating khớp số đánh giá & \good{Đạt}\\
 Cloudinary & Upload 19 ảnh qua preset unsigned & \good{Đạt}\\
@@ -411,7 +411,7 @@ Chưa kiểm thử tự động trên thiết bị (instrumented test); luồng 
 \end{tabular}
 
 \vspace{0.1cm}
-Mật khẩu: \code{UniEats@2026}
+Mật khẩu: cung cấp riêng khi demo
 \end{block}
 \end{column}
 \end{columns}
@@ -425,7 +425,7 @@ Mật khẩu: \code{UniEats@2026}
 \begin{frame}
 \frametitle{Hạn chế}
 \begin{itemize}\small
-  \item Điểm trung bình được tính ở client trong transaction; rule cho phép người dùng đã đăng nhập sửa \code{ratingAvg}, \code{reviewCount}. Nên chuyển sang Cloud Functions (cần gói Blaze).
+  \item Điểm trung bình được tính ở client trong transaction; rule đối chiếu \code{ratingAvg}, \code{reviewCount} với đánh giá ghi cùng lúc. Khi mở rộng nên chuyển sang Cloud Functions (cần gói Blaze).
   \item Tìm kiếm lọc ở client sau khi tải toàn bộ quán đã duyệt: ổn với vài trăm quán, chưa phù hợp quy mô lớn (cần Algolia hoặc chỉ mục toàn văn).
   \item Chưa có đăng nhập Google/Facebook, chưa đổi email trong ứng dụng.
   \item Ảnh bị xóa khỏi Firestore vẫn còn trên Cloudinary (upload unsigned không xóa được từ client).

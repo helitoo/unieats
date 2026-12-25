@@ -3,7 +3,7 @@ package com.example.unieats.activities.profiles;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
-ýimport android.widget.Toast;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -32,6 +32,8 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     private final List<Restaurant> fullList = new ArrayList<>();
     private final List<Restaurant> filteredList = new ArrayList<>();
     private ManageRestaurantAdapter adapter;
+    private String filterStatus;
+    private TextView filterChip;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +69,10 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     }
 
     private void setupRestaurantList() {
-        adapter = new ManageRestaurantAdapter(filteredList, this::updateStatistics);
+        adapter = new ManageRestaurantAdapter(filteredList, () -> {
+            updateStatistics();
+            filterByStatus(filterStatus, filterChip); // drop the item that no longer matches the open tab
+        });
         rvManageRestaurants.setAdapter(adapter);
         DataRepository.getAllRestaurants(new DataRepository.Callback<List<Restaurant>>() {
             @Override
@@ -123,6 +128,8 @@ public class ManageRestaurantActivity extends AppCompatActivity {
     }
 
     private void filterByStatus(String status, TextView selectedChip) {
+        filterStatus = status;
+        filterChip = selectedChip;
         resetChipStyles();
         selectedChip.setBackgroundResource(R.drawable.bg_chip_selected);
         selectedChip.setTextColor(ContextCompat.getColor(this, R.color.orange_500));

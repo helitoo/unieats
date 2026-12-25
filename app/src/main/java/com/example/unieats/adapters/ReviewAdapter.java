@@ -63,7 +63,8 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
                 @Override
                 public void onSuccess(Boolean liked) {
                     holder.tvLike.setEnabled(true);
-                    bindLike(holder, item, liked);
+                    int pos = reviewList.indexOf(item); // the holder may show another review by now
+                    if (pos >= 0) notifyItemChanged(pos);
                 }
 
                 @Override
@@ -120,8 +121,8 @@ public class ReviewAdapter extends RecyclerView.Adapter<ReviewAdapter.ViewHolder
                 .setPositiveButton("Xóa", (d, w) -> DataRepository.deleteReview(item, new DataRepository.Callback<Void>() {
                     @Override
                     public void onSuccess(Void result) {
-                        int pos = holder.getBindingAdapterPosition();
-                        if (pos != RecyclerView.NO_POSITION && pos < reviewList.size()) {
+                        int pos = reviewList.indexOf(item); // the holder may show another review by now
+                        if (pos >= 0) {
                             reviewList.remove(pos);
                             notifyItemRemoved(pos);
                         }

@@ -24,6 +24,7 @@ import com.example.unieats.entities.Restaurant;
 import com.example.unieats.helpers.FooterHelper;
 import com.example.unieats.helpers.DataRepository;
 import com.example.unieats.helpers.LocationHelper;
+import com.example.unieats.helpers.TextHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -33,7 +34,7 @@ import java.util.Locale;
 
 public class SearchFragment extends Fragment {
 
-    private ImageView tvBack, tvClearQuery, tvHeaderSearchIcon;
+    private ImageView tvBack, tvClearQuery;
     private TextView tvResultCount, tvSortOrder;
     private EditText etSearchQuery;
     private RecyclerView rvSearchResults;
@@ -79,7 +80,6 @@ public class SearchFragment extends Fragment {
     private void initViews(View view) {
         tvBack = view.findViewById(R.id.tvBack);
         tvClearQuery = view.findViewById(R.id.tvClearQuery);
-        tvHeaderSearchIcon = view.findViewById(R.id.tvHeaderSearchIcon);
         tvResultCount = view.findViewById(R.id.tvResultCount);
         tvSortOrder = view.findViewById(R.id.tvSortOrder);
         etSearchQuery = view.findViewById(R.id.etSearchQuery);
@@ -175,6 +175,10 @@ public class SearchFragment extends Fragment {
                         }
                         chip.setBackgroundResource(R.drawable.bg_chip_selected);
                         chip.setTextColor(getResources().getColor(R.color.orange_500, requireActivity().getTheme()));
+                        if ((chip.getId() == R.id.chip3 || chip.getId() == R.id.chip5) // near me, 1 km
+                                && LocationHelper.lastKnownLocation(requireContext()) == null) {
+                            Toast.makeText(requireContext(), "Chưa xác định được vị trí của bạn, hãy bật định vị và cấp quyền", Toast.LENGTH_LONG).show();
+                        }
                     }
                     filter(etSearchQuery.getText().toString());
                 });
@@ -184,14 +188,14 @@ public class SearchFragment extends Fragment {
 
     private void filter(String query) {
         filteredList.clear();
-        String lowerQuery = (query != null) ? query.toLowerCase(Locale.getDefault()).trim() : "";
+        String plainQuery = TextHelper.removeAccents(query).trim();
 
         for (Restaurant item : fullList) {
             // Text search match
-            boolean matchesQuery = lowerQuery.isEmpty() ||
-                    (item.getName() != null && item.getName().toLowerCase(Locale.getDefault()).contains(lowerQuery)) ||
-                    (item.getAddress() != null && item.getAddress().toLowerCase(Locale.getDefault()).contains(lowerQuery)) ||
-                    (item.getTag() != null && item.getTag().toLowerCase(Locale.getDefault()).contains(lowerQuery));
+            boolean matchesQuery = plainQuery.isEmpty() ||
+                    TextHelper.removeAccents(item.getName()).contains(plainQuery) ||
+                    TextHelper.removeAccents(item.getAddress()).contains(plainQuery) ||
+                    TextHelper.removeAccents(item.getTag()).contains(plainQuery);
 
             if (!matchesQuery) continue;
 
@@ -202,7 +206,7 @@ public class SearchFragment extends Fragment {
                 if (chipLower.contains("giá tốt")) {
                     matchesChip = item.getPriceRangeMin() <= 35000;
                 } else if (chipLower.contains("đánh giá cao")) {
-                    matchesChip = item.getRatingAvg() >= 4.5;
+                    matchesChip = Math.round(item.getRatingAvg() * 10) >= 45; // 4.5 as shown on the card
                 } else if (chipLower.contains("1 km")) {
                     matchesChip = item.getDistanceMeters() >= 0 && item.getDistanceMeters() <= 1000;
                 } else if (chipLower.contains("gần tôi")) {

@@ -121,7 +121,12 @@ public class Restaurant {
         if (open < 0 || close < 0) return true; // no hours recorded: don't hide it
         Calendar c = Calendar.getInstance();
         int now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE);
-        return open <= close ? (now >= open && now < close) : (now >= open || now < close);
+        return isOpenAt(open, close, now);
+    }
+
+    /** Minutes since midnight. Equal opening and closing times mean open around the clock. */
+    public static boolean isOpenAt(int open, int close, int now) {
+        return open < close ? (now >= open && now < close) : (now >= open || now < close);
     }
 
     static int toMinutes(String hhmm) {
