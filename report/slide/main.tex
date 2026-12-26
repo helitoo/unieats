@@ -111,7 +111,7 @@
 {
   \begin{frame}
     \frametitle{Nội dung}
-    \begin{columns}[T]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={5-7}]\end{columns}
+    \begin{columns}[T]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={1-3}]\column{0.48\textwidth}\tableofcontents[currentsection,hideothersubsections,sections={4-6}]\end{columns}
   \end{frame}
 }
 %------------------------------------------------------------
@@ -130,7 +130,7 @@
 
 \begin{frame}
 \frametitle{Nội dung}
-\begin{columns}[T]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={1-4}]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={5-7}]\end{columns}
+\begin{columns}[T]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={1-3}]\column{0.48\textwidth}\tableofcontents[hideallsubsections,sections={4-6}]\end{columns}
 \end{frame}
 
 %=========================================================
@@ -336,28 +336,35 @@ Bản đồ & Intent Google Maps & Chỉ đường đến quán\\
 \end{frame}
 
 
-% Screenshots: put PNG files in images/screens/ with the names below; a missing file shows a placeholder box.
+% Screenshots: \screen{file name in images/screens/ without .jpg}{caption}, at most 4 per slide.
 \newcommand{\screen}[2]{\begin{minipage}[t]{0.235\textwidth}\centering
-  \IfFileExists{images/screens/#1.png}{\includegraphics[height=0.68\textheight,width=\linewidth,keepaspectratio]{images/screens/#1.png}}%
-  {\fbox{\parbox[c][0.6\textheight][c]{0.85\linewidth}{\centering\scriptsize Thiếu ảnh\\\texttt{\detokenize{#1}.png}}}}\\[2pt]
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{TextSoft!40}{white}{\includegraphics[height=0.7\textheight]{images/screens/#1.jpg}}}\\[3pt]
   {\scriptsize #2}\end{minipage}}
 
 \begin{frame}
-\frametitle{Giao diện: khám phá và tìm kiếm}
+\frametitle{Giao diện: tài khoản, khám phá và tìm kiếm}
 \centering
-\screen{signin}{Đăng nhập}\hfill\screen{home}{Trang chủ}\hfill\screen{search}{Tìm kiếm, bộ lọc}\hfill\screen{detail}{Chi tiết quán}
+\screen{login}{Đăng nhập}\hfill
+\screen{signup}{Đăng ký}\hfill
+\screen{home}{Trang chủ}\hfill
+\screen{searching}{Tìm kiếm, bộ lọc}
 \end{frame}
 
 \begin{frame}
-\frametitle{Giao diện: đánh giá, đóng góp, quán đã lưu}
+\frametitle{Giao diện: chi tiết quán, đánh giá và đóng góp}
 \centering
-\screen{write_review}{Viết đánh giá}\hfill\screen{reviews}{Danh sách đánh giá}\hfill\screen{contribute}{Đóng góp quán}\hfill\screen{saved}{Quán yêu thích}
+\screen{detailed-restaurant}{Chi tiết quán}\hfill
+\screen{review-writing}{Viết đánh giá}\hfill
+\screen{saved-restaurants}{Quán ăn đã lưu}\hfill
+\screen{contributing}{Đóng góp quán ăn}
 \end{frame}
 
 \begin{frame}
 \frametitle{Giao diện: kiểm duyệt và quản trị}
 \centering
-\screen{profile}{Hồ sơ (MODERATOR/ADMIN)}\hfill\screen{moderation}{Kiểm duyệt quán}\hfill\screen{history}{Lịch sử đóng góp}\hfill\screen{users}{Quản lý người dùng}
+\screen{restaurant-management}{Danh sách quán chờ duyệt}\quad
+\screen{restaurant-censoring}{Duyệt hoặc từ chối quán}\quad
+\screen{user-management}{Quản lý người dùng}
 \end{frame}
 
 \begin{frame}
@@ -390,58 +397,6 @@ Collection & Quy tắc chính\\
 \end{frame}
 
 %=========================================================
-\section{Kiểm thử và kết quả}
-%=========================================================
-
-\begin{frame}
-\frametitle{Kiểm thử}
-\footnotesize
-\begin{tabular}{L{4.2cm}L{6.6cm}L{2.4cm}}
-\toprule
-Hạng mục & Cách kiểm tra & Kết quả\\
-\midrule
-Biên dịch & \code{./gradlew assembleDebug} & \good{Thành công}\\
-Unit test & \code{RatingAndHoursTest}: thêm, sửa, xóa đánh giá giữ đúng điểm trung bình; giờ mở cửa; tìm kiếm không dấu & \good{Đạt}\\
-Firebase Auth & Đăng ký, đăng nhập, xóa tài khoản thử qua REST API & \good{Đạt}\\
-Firestore & Truy vấn \code{status = APPROVED} trả về 5 quán, rating khớp số đánh giá & \good{Đạt}\\
-Cloudinary & Upload 19 ảnh qua preset unsigned & \good{Đạt}\\
-Không còn mock & \code{grep MockData} trên mã nguồn: 0 kết quả & \good{Đạt}\\
-\bottomrule
-\end{tabular}
-
-\vspace{0.3cm}
-\raggedright\small
-Chưa kiểm thử tự động trên thiết bị (instrumented test); luồng giao diện cần kiểm thủ công theo kịch bản demo.
-\end{frame}
-
-\begin{frame}
-\frametitle{Kết quả đạt được}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\begin{itemize}\small
-  \item 14 Activity và 4 Fragment chạy trên dữ liệu đám mây.
-  \item 6 collection Firestore theo lược đồ quan hệ đã thiết kế.
-  \item Luồng đóng góp $\to$ kiểm duyệt $\to$ công khai $\to$ đánh giá chạy đầu--cuối.
-  \item Phân quyền 3 vai trò ở cả giao diện và server.
-\end{itemize}
-\end{column}
-\begin{column}{0.48\textwidth}
-\begin{block}{Tài khoản demo}
-\small
-\begin{tabular}{ll}
-\code{admin@unieats.app} & ADMIN\\
-\code{user@unieats.app} & USER\\
-\code{user2@unieats.app} & USER\\
-\end{tabular}
-
-\vspace{0.1cm}
-Mật khẩu: cung cấp riêng khi demo
-\end{block}
-\end{column}
-\end{columns}
-\end{frame}
-
-%=========================================================
 \section{Kết luận}
 %=========================================================
 
@@ -454,18 +409,6 @@ Mật khẩu: cung cấp riêng khi demo
   \item Chưa có đăng nhập Google/Facebook, chưa đổi email trong ứng dụng.
   \item Ảnh bị xóa khỏi Firestore vẫn còn trên Cloudinary (upload unsigned không xóa được từ client).
   \item Chưa có instrumented test cho giao diện.
-\end{itemize}
-\end{frame}
-
-\subsection{Hướng phát triển}
-\begin{frame}
-\frametitle{Hướng phát triển}
-\begin{itemize}\small
-  \item Cloud Functions: tính điểm trung bình, dọn ảnh Cloudinary, gửi thông báo khi quán được duyệt.
-  \item Firebase Cloud Messaging: thông báo đẩy cho người đóng góp và kiểm duyệt viên.
-  \item Truy vấn địa lý (geohash) để lọc quán gần ở phía server.
-  \item Đăng nhập Google, gợi ý quán theo lịch sử đánh giá.
-  \item Bổ sung kiểm thử giao diện bằng Espresso và Firebase Emulator Suite.
 \end{itemize}
 \end{frame}
 
