@@ -2,7 +2,7 @@ package com.example.unieats.activities.auth;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.InputType;
+import android.text.method.PasswordTransformationMethod;
 import android.util.Patterns;
 import android.widget.Button;
 import android.widget.EditText;
@@ -27,7 +27,6 @@ public class SigninActivity extends AppCompatActivity {
     private ImageView tvTogglePassword;
     private TextView tvForgotPassword, tvSignUpPrompt;
     private Button btnSignin;
-    private boolean isPasswordVisible = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,18 +53,7 @@ public class SigninActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        tvTogglePassword.setOnClickListener(v -> {
-            if (isPasswordVisible) {
-                etPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                isPasswordVisible = false;
-                tvTogglePassword.setImageResource(R.drawable.ic_eye);
-            } else {
-                etPassword.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-                isPasswordVisible = true;
-                tvTogglePassword.setImageResource(R.drawable.ic_eye_slash);
-            }
-            etPassword.setSelection(etPassword.getText().length());
-        });
+        setupPasswordToggle(etPassword, tvTogglePassword);
 
         btnSignin.setOnClickListener(v -> performSignin());
 
@@ -77,6 +65,18 @@ public class SigninActivity extends AppCompatActivity {
         tvSignUpPrompt.setOnClickListener(v -> {
             Intent intent = new Intent(SigninActivity.this, SignupActivity.class);
             startActivity(intent);
+        });
+    }
+
+    /** Makes the eye icon show or hide the password typed in the field. */
+    static void setupPasswordToggle(EditText field, ImageView toggle) {
+        toggle.setOnClickListener(v -> {
+            boolean show = field.getTransformationMethod() != null;
+            int cursor = field.getSelectionEnd();
+            field.setTransformationMethod(show ? null : PasswordTransformationMethod.getInstance());
+            field.setSelection(Math.max(cursor, 0));
+            toggle.setImageResource(show ? R.drawable.ic_eye_slash : R.drawable.ic_eye);
+            toggle.setContentDescription(show ? "Ẩn mật khẩu" : "Hiện mật khẩu");
         });
     }
 

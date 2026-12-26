@@ -105,6 +105,7 @@
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:clickable="true"
+                android:contentDescription="Hiện mật khẩu"
                 android:focusable="true"
                 android:padding="10dp"
                 android:src="@drawable/ic_eye"

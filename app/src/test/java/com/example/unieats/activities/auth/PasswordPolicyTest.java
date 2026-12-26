@@ -1,5 +1,6 @@
 package com.example.unieats.activities.auth;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
@@ -14,5 +15,7 @@ public class PasswordPolicyTest {
         assertNotNull(SignupActivity.passwordProblem("ABC123!"));   // no lowercase
         assertNotNull(SignupActivity.passwordProblem("Abcdef!"));   // no digit
         assertNotNull(SignupActivity.passwordProblem("Abc1234"));   // no special
+        assertEquals("Mật khẩu phải có:\n• ít nhất 6 ký tự\n• ít nhất 1 chữ hoa\n• ít nhất 1 chữ số\n• ít nhất 1 ký tự đặc biệt",
+                SignupActivity.passwordProblem("abc"));     // every unmet rule at once
     }
 }

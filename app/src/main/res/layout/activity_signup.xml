@@ -103,18 +103,38 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/etPassword"
+        <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_input_field"
-            android:hint="≥ 6 ký tự, chữ hoa, thường, số, ký tự đặc biệt"
-            android:inputType="textPassword"
-            android:paddingHorizontal="14dp"
-            android:singleLine="true"
-            android:textColor="@color/neutral_900"
-            android:textColorHint="@color/neutral_300"
-            android:textSize="14sp" />
+            android:background="@drawable/bg_input_field">
+
+            <EditText
+                android:id="@+id/etPassword"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_toStartOf="@+id/tvTogglePassword"
+                android:background="@null"
+                android:hint="≥ 6 ký tự, chữ hoa, thường, số, ký tự đặc biệt"
+                android:inputType="textPassword"
+                android:paddingHorizontal="14dp"
+                android:singleLine="true"
+                android:textColor="@color/neutral_900"
+                android:textColorHint="@color/neutral_300"
+                android:textSize="14sp" />
+
+            <ImageView
+                android:id="@+id/tvTogglePassword"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:clickable="true"
+                android:contentDescription="Hiện mật khẩu"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_eye"
+                app:tint="@color/neutral_500" />
+        </RelativeLayout>
 
         <!-- Field 4: Nhập lại mật khẩu -->
         <TextView
@@ -127,18 +147,38 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/etConfirmPassword"
+        <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:background="@drawable/bg_input_field"
-            android:hint="Nhập lại mật khẩu"
-            android:inputType="textPassword"
-            android:paddingHorizontal="14dp"
-            android:singleLine="true"
-            android:textColor="@color/neutral_900"
-            android:textColorHint="@color/neutral_300"
-            android:textSize="14sp" />
+            android:background="@drawable/bg_input_field">
+
+            <EditText
+                android:id="@+id/etConfirmPassword"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_toStartOf="@+id/tvToggleConfirmPassword"
+                android:background="@null"
+                android:hint="Nhập lại mật khẩu"
+                android:inputType="textPassword"
+                android:paddingHorizontal="14dp"
+                android:singleLine="true"
+                android:textColor="@color/neutral_900"
+                android:textColorHint="@color/neutral_300"
+                android:textSize="14sp" />
+
+            <ImageView
+                android:id="@+id/tvToggleConfirmPassword"
+                android:layout_width="40dp"
+                android:layout_height="match_parent"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:clickable="true"
+                android:contentDescription="Hiện mật khẩu"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_eye"
+                app:tint="@color/neutral_500" />
+        </RelativeLayout>
 
         <!-- Checkbox terms -->
         <CheckBox

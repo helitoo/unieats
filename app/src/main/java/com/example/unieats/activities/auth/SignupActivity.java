@@ -53,6 +53,9 @@ public class SignupActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
+        SigninActivity.setupPasswordToggle(etPassword, findViewById(R.id.tvTogglePassword));
+        SigninActivity.setupPasswordToggle(etConfirmPassword, findViewById(R.id.tvToggleConfirmPassword));
+
         btnSignup.setOnClickListener(v -> performSignup());
 
         tvSignInPrompt.setOnClickListener(v -> {
@@ -78,6 +81,7 @@ public class SignupActivity extends AppCompatActivity {
         }
         String problem = passwordProblem(password);
         if (problem != null) {
+            etPassword.requestFocus(); // the error popup only opens on the focused field
             etPassword.setError(problem);
             return;
         }
@@ -109,13 +113,14 @@ public class SignupActivity extends AppCompatActivity {
         });
     }
 
-    /** Mirrors the Firebase Auth password policy (Console > Authentication > Settings); null when the password complies. */
+    /** Mirrors the Firebase Auth password policy (Console > Authentication > Settings); lists every unmet rule, null when the password complies. */
     static String passwordProblem(String password) {
-        if (password.length() < 6) return "Mật khẩu phải có ít nhất 6 ký tự";
-        if (!password.matches(".*[A-Z].*")) return "Mật khẩu phải có ít nhất 1 chữ hoa";
-        if (!password.matches(".*[a-z].*")) return "Mật khẩu phải có ít nhất 1 chữ thường";
-        if (!password.matches(".*[0-9].*")) return "Mật khẩu phải có ít nhất 1 chữ số";
-        if (!password.matches(".*[^A-Za-z0-9].*")) return "Mật khẩu phải có ít nhất 1 ký tự đặc biệt";
-        return null;
+        StringBuilder missing = new StringBuilder();
+        if (password.length() < 6) missing.append("\n• ít nhất 6 ký tự");
+        if (!password.matches(".*[A-Z].*")) missing.append("\n• ít nhất 1 chữ hoa");
+        if (!password.matches(".*[a-z].*")) missing.append("\n• ít nhất 1 chữ thường");
+        if (!password.matches(".*[0-9].*")) missing.append("\n• ít nhất 1 chữ số");
+        if (!password.matches(".*[^A-Za-z0-9].*")) missing.append("\n• ít nhất 1 ký tự đặc biệt");
+        return missing.length() == 0 ? null : "Mật khẩu phải có:" + missing;
     }
 }
