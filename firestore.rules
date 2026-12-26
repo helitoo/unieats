@@ -14,6 +14,13 @@ service cloud.firestore {
     function isMod() { return isActive() && me().role in ['ADMIN', 'MODERATOR']; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function restaurant(id) { return get(/databases/$(database)/documents/restaurants/$(id)).data; }
+    // Moderation moves; must agree with DataRepository.canChangeStatus.
+    function validStatusMove(from, to) {
+      return from == to
+          || (from == 'PENDING' && to in ['APPROVED', 'REJECTED'])
+          || (from == 'APPROVED' && to == 'CLOSED')
+          || (from in ['CLOSED', 'REJECTED'] && to == 'APPROVED');
+    }
 
     // A review write and its effect on the restaurant's rating must be one transaction. The restaurant's
     // lastReviewId names the review being written, and both documents run this check, so neither side can
@@ -42,11 +49,12 @@ service cloud.firestore {
       allow create: if signedIn() && uid() == userId
                     && request.resource.data.role == 'USER'
                     && request.resource.data.active == true;
-      allow update: if (signedIn() && uid() == userId && !changed().hasAny(['role', 'active', 'email', 'userId']))
+      allow update: if (isActive() && uid() == userId && !changed().hasAny(['role', 'active', 'email', 'userId']))
                     || (isAdmin() && uid() != userId && changed().hasOnly(['active', 'updatedAt']));
 
       match /saved_restaurants/{restaurantId} {
-        allow read, write: if signedIn() && uid() == userId;
+        allow read: if signedIn() && uid() == userId;
+        allow write: if isActive() && uid() == userId;
       }
     }
 
@@ -68,16 +76,17 @@ service cloud.firestore {
                     && request.resource.data.ratingAvg == 0
                     && request.resource.data.reviewCount == 0;
       // Moderators change status; users may only move the rating stats by exactly the review they are writing.
-      allow update: if isMod()
+      allow update: if (isMod() && validStatusMove(resource.data.get('status', 'PENDING'),
+                                                   request.resource.data.get('status', 'PENDING')))
                     || (isActive() && changed().hasOnly(['ratingAvg', 'reviewCount', 'lastReviewId'])
                         && statsMatchReview(restaurantId, request.resource.data.lastReviewId));
       // Once published, a restaurant carries other people's reviews: its contributor can no longer delete it.
-      allow delete: if isAdmin() || (signedIn() && resource.data.createdBy == uid()
+      allow delete: if isAdmin() || (isActive() && resource.data.createdBy == uid()
                                      && resource.data.status in ['PENDING', 'REJECTED']);
 
       match /menus/{menuId} {
         allow read: if true;
-        allow write: if isMod() || (signedIn() && restaurant(restaurantId).createdBy == uid());
+        allow write: if isMod() || (isActive() && restaurant(restaurantId).createdBy == uid());
       }
     }
 
@@ -97,6 +106,19 @@ service cloud.firestore {
             && request.resource.data.likedBy.size() == after.size()
             && request.resource.data.likeCount == after.size();
       }
+      // Client clock (ms) may drift from the server by at most 10 minutes.
+      function nowish(t) { return t is int && math.abs(t - request.time.toMillis()) <= 600000; }
+      function trueAuthorAndTime(d) {
+        let r = restaurant(d.restaurantId);
+        return d.keys().hasOnly(['reviewId', 'userId', 'userName', 'restaurantId', 'restaurantName',
+                                 'restaurantAddress', 'rating', 'comment', 'likeCount', 'likedBy',
+                                 'createdAt', 'updatedAt', 'photos'])
+            && d.get('reviewId', reviewId) == reviewId
+            && d.get('userName', null) == me().get('name', null)
+            && d.get('restaurantName', null) == r.get('name', null)
+            && d.get('restaurantAddress', null) == r.get('address', null)
+            && nowish(d.createdAt) && d.updatedAt == d.createdAt;
+      }
       allow read: if true;
       // The fixed id allows one review per user and restaurant.
       allow create: if isActive()
@@ -106,18 +128,20 @@ service cloud.firestore {
                     && request.resource.data.likeCount == 0
                     && request.resource.data.likedBy.size() == 0
                     && validReview(request.resource.data)
+                    && trueAuthorAndTime(request.resource.data)
                     && statsMatchReview(request.resource.data.restaurantId, reviewId);
       allow update: if (isActive() && resource.data.userId == uid()
                         && changed().hasOnly(['rating', 'comment', 'photos', 'updatedAt'])
                         && validReview(request.resource.data)
+                        && nowish(request.resource.data.updatedAt)
                         && statsMatchReview(resource.data.restaurantId, reviewId))
                     || (isActive() && onlyMyLikeChanged());
       // A contributor may remove reviews only while deleting the whole restaurant.
       allow delete: if isMod()
-                    || (signedIn() && resource.data.userId == uid()
+                    || (isActive() && resource.data.userId == uid()
                         && (!exists(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId))
                             || statsMatchReview(resource.data.restaurantId, reviewId)))
-                    || (signedIn() && restaurant(resource.data.restaurantId).createdBy == uid()
+                    || (isActive() && restaurant(resource.data.restaurantId).createdBy == uid()
                         && !existsAfter(/databases/$(database)/documents/restaurants/$(resource.data.restaurantId)));
     }
 
@@ -128,7 +152,7 @@ service cloud.firestore {
                     && request.resource.data.userId == uid()
                     && request.resource.data.status == 'PENDING';
       allow update: if isMod();
-      allow delete: if isAdmin() || (signedIn() && resource.data.userId == uid());
+      allow delete: if isAdmin() || (isActive() && resource.data.userId == uid());
     }
   }
 }

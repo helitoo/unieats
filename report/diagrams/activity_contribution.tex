@@ -7,7 +7,7 @@
   lane/.style={draw=TextSoft!40, line width=0.6pt}]
 % lanes
 \foreach \x/\t in {0/Người dùng, 4.4/Ứng dụng UniEats, 8.8/Cloudinary \& Firestore, 13.2/Kiểm duyệt viên / Admin} {
-  \draw[lane] (\x-2.2,1.2) rectangle (\x+2.2,-13.4);
+  \draw[lane] (\x-2.2,1.2) rectangle (\x+2.2,-14.6);
   \node[fill=MainColor, text=white, font=\small\bfseries, minimum width=4.4cm, minimum height=0.6cm] at (\x,0.9) {\t};}
 \fill[TextSoft] (0,0.1) circle (0.14);
 \node[act] (a1) at (0,-0.9) {Mở ``Đóng góp quán ăn'', nhập tên, địa chỉ, danh mục, giá, giờ mở cửa};
@@ -19,18 +19,20 @@
 \node[act] (a6) at (0,-6.2) {Nhận thông báo ``Đang chờ kiểm duyệt''};
 \node[act] (a7) at (13.2,-6.2) {Mở ``Kiểm duyệt quán ăn'', lọc PENDING, xem chi tiết};
 \node[dec] (d2) at (13.2,-8.2) {Quyết\\định};
-\node[act] (a8) at (8.8,-9.6) {Cập nhật status quán + contribution (cùng lô)};
-\node[act, draw=GoodGreen, fill=GoodGreen!8] (a9) at (4.4,-11.2) {APPROVED: quán hiện ở Trang chủ, Tìm kiếm; nhận đánh giá};
-\node[act] (a10) at (0,-11.2) {Thấy trạng thái ``Bị từ chối'' / ``Đã duyệt'' trong Lịch sử};
-\node[fill=TextSoft, circle, inner sep=2.5pt] (e) at (0,-12.8) {}; \draw[TextSoft] (e) circle (0.22);
+\node[act] (a8) at (8.8,-9.4) {Cập nhật quán + contribution sang \mbox{APPROVED} (cùng lô)};
+\node[act, draw=GoodGreen, fill=GoodGreen!8] (a9) at (4.4,-11.0) {APPROVED: quán hiện ở Trang chủ, Tìm kiếm; nhận đánh giá};
+\node[act, draw=BadRed, fill=BadRed!8] (r1) at (8.8,-12.6) {REJECTED: cập nhật quán + contribution (cùng lô); quán không công khai};
+\node[act] (a10) at (0,-12.6) {Thấy trạng thái ``Đã duyệt'' / ``Bị từ chối'' trong Lịch sử};
+\node[fill=TextSoft, circle, inner sep=2.5pt] (e) at (0,-14.0) {}; \draw[TextSoft] (e) circle (0.22);
 \draw[arr] (0,-0.04) -- (a1); \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (d1);
 \draw[arr] (d1) -- node[lbl, right]{có} (a3);
 \draw[arr] (d1.north) |- node[lbl, pos=0.25, right]{không: báo lỗi tại ô nhập} (a1.east);
 \draw[arr] (a3) -- (a4); \draw[arr] (a4) -- (a5); \draw[arr] (a5) -- (a6);
 \draw[darr] (a5.east) -- (a7.west);
 \draw[arr] (a7) -- (d2);
-\draw[arr] (d2.south) |- node[lbl, pos=0.3, right]{duyệt / từ chối / đóng cửa} (a8.east);
+\draw[arr] (d2.west) -| node[lbl, pos=0.25, above]{duyệt} (a8.north);
+\draw[arr] (d2.south) |- node[lbl, pos=0.3, right]{từ chối} (r1.east);
 \draw[arr] (a8.south) |- (a9.east);
-\draw[arr] (a9) -- (a10); \draw[arr] (a10) -- (e);
+\draw[arr] (a9.west) -| (a10.north); \draw[arr] (r1) -- (a10); \draw[arr] (a10) -- (e);
 \end{tikzpicture}
 \end{document}

@@ -9,6 +9,7 @@ import android.location.Location;
 import android.location.LocationManager;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationManagerCompat;
 
 import com.example.unieats.entities.Restaurant;
 
@@ -21,6 +22,8 @@ import java.util.concurrent.Executors;
 public final class LocationHelper {
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    /** Fresh fix from requestFix, for devices that have no last-known location yet. */
+    private static volatile Location freshFix;
 
     private LocationHelper() {
     }
@@ -36,7 +39,7 @@ public final class LocationHelper {
         if (!hasPermission(context)) return null;
         LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) return null;
-        Location best = null;
+        Location best = freshFix;
         for (String provider : lm.getProviders(true)) {
             try {
                 Location l = lm.getLastKnownLocation(provider);
@@ -46,6 +49,30 @@ public final class LocationHelper {
             }
         }
         return best;
+    }
+
+    /**
+     * When no location is known yet, asks the device for its current one; onFix runs on the main thread
+     * only if a fix arrives, so callers can recompute distances.
+     */
+    @SuppressWarnings("MissingPermission")
+    public static void requestFix(Context context, Runnable onFix) {
+        if (!hasPermission(context) || lastKnownLocation(context) != null) return;
+        LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return;
+        // Network first: fast indoors and allowed with coarse permission only.
+        String provider = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER
+                : lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ? LocationManager.GPS_PROVIDER : null;
+        if (provider == null) return;
+        try {
+            LocationManagerCompat.getCurrentLocation(lm, provider, (android.os.CancellationSignal) null, ContextCompat.getMainExecutor(context), location -> {
+                if (location == null) return;
+                freshFix = location;
+                onFix.run();
+            });
+        } catch (SecurityException ignored) {
+            // permission revoked, or GPS with coarse permission only
+        }
     }
 
     /** Fills distance fields of restaurants that have coordinates. */

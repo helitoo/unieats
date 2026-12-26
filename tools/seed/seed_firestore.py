@@ -26,6 +26,7 @@ FS = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default
 
 ACCOUNTS = {
     "admin": ("admin@unieats.app", "Quản trị UniEats", "ADMIN", "0901000001"),
+    "mod": ("mod@unieats.app", "Kiểm duyệt viên", "MODERATOR", "0901000004"),
     "user": ("user@unieats.app", "Phương Linh", "USER", "0901000002"),
     "user2": ("user2@unieats.app", "Lê Thu Hà", "USER", "0901000003"),
 }
@@ -227,7 +228,7 @@ def main():
 
     print("Done. Accounts (password: UNIEATS_SEED_PASSWORD):")
     for key, (email, _, role, _) in ACCOUNTS.items():
-        print(f"  {role:<5} {email}")
+        print(f"  {role:<9} {email}")
 
 
 if __name__ == "__main__":

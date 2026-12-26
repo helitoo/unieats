@@ -9,6 +9,7 @@ import base64
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -51,9 +52,18 @@ def commit(uid, *writes):
     return call("POST", f"/v1/{DOCS}:commit", {"writes": list(writes)}, token(uid) if uid else "owner")
 
 
+NOW = int(time.time() * 1000)
+
+
 def review(uid, rid, rating, **more):
-    return dict({"userId": uid, "restaurantId": rid, "rating": rating, "comment": "ngon", "photos": [],
-                 "likeCount": 0, "likedBy": []}, **more)
+    # Seed users are named after their uid; seed restaurants after their id, all at address "addr".
+    return dict({"userId": uid, "userName": uid, "restaurantId": rid, "restaurantName": rid, "restaurantAddress": "addr",
+                 "rating": rating, "comment": "ngon", "photos": [], "likeCount": 0, "likedBy": [],
+                 "createdAt": NOW, "updatedAt": NOW}, **more)
+
+
+def rest(rid, status, avg=0.0, count=0):
+    return put(f"restaurants/{rid}", name=rid, address="addr", createdBy="chu", status=status, ratingAvg=avg, reviewCount=count)
 
 
 def stats(rid, avg, count, review_id): return upd(f"restaurants/{rid}", ratingAvg=float(avg), reviewCount=count, lastReviewId=review_id)
@@ -61,14 +71,14 @@ def stats(rid, avg, count, review_id): return upd(f"restaurants/{rid}", ratingAv
 
 def reset():
     call("DELETE", f"/emulator/v1/{DOCS}")
-    users = [put(f"users/{u}", role=r, active=a) for u, r, a in
+    users = [put(f"users/{u}", name=u, role=r, active=a) for u, r, a in
              [("an", "USER", True), ("binh", "USER", True), ("chu", "USER", True), ("khoa", "USER", False),
               ("mod", "MODERATOR", True), ("admin", "ADMIN", True)]]
     # "ok" has two legacy reviews (random ids, rated 5 and 4) and a stored average of 4.5.
     code, text = commit(None, *users,
-                        put("restaurants/ok", createdBy="chu", status="APPROVED", ratingAvg=4.5, reviewCount=2),
-                        put("restaurants/khac", createdBy="chu", status="APPROVED", ratingAvg=0.0, reviewCount=0),
-                        put("restaurants/cho", createdBy="chu", status="PENDING", ratingAvg=0.0, reviewCount=0),
+                        rest("ok", "APPROVED", 4.5, 2), rest("khac", "APPROVED"), rest("cho", "PENDING"),
+                        rest("tuchoi", "REJECTED"), rest("dong", "CLOSED"),
+                        put("contributions/ct1", userId="khoa", restaurantId="khac", status="APPROVED"),
                         put("reviews/rv1", **review("an", "ok", 5)),
                         put("reviews/rv2", **review("binh", "ok", 4, likeCount=1, likedBy=["chu"])),
                         put("reviews/o1", **review("an", "gone", 5)),
@@ -80,8 +90,8 @@ NEW = put("reviews/ok_chu", **review("chu", "ok", 3))
 CASES = [  # (expected to be allowed, description, uid, writes)
     (True, "post a review with matching stats", "chu", [NEW, stats("ok", 4, 3, "ok_chu")]),
     (True, "first review of a restaurant", "an", [put("reviews/khac_an", **review("an", "khac", 4)), stats("khac", 4, 1, "khac_an")]),
-    (True, "edit own legacy review", "an", [upd("reviews/rv1", rating=2, comment="x"), stats("ok", 3, 2, "rv1")]),
-    (True, "edit only the comment", "an", [upd("reviews/rv1", rating=5, comment="x"), stats("ok", 4.5, 2, "rv1")]),
+    (True, "edit own legacy review", "an", [upd("reviews/rv1", rating=2, comment="x", updatedAt=NOW), stats("ok", 3, 2, "rv1")]),
+    (True, "edit only the comment", "an", [upd("reviews/rv1", rating=5, comment="x", updatedAt=NOW), stats("ok", 4.5, 2, "rv1")]),
     (True, "delete own review", "an", [rm("reviews/rv1"), stats("ok", 4, 1, "rv1")]),
     (True, "delete own review of a restaurant that no longer exists", "an", [rm("reviews/o1")]),
     (True, "moderator deletes a review", "mod", [rm("reviews/rv1"), stats("ok", 4, 1, "rv1")]),
@@ -89,6 +99,12 @@ CASES = [  # (expected to be allowed, description, uid, writes)
     (True, "unlike", "chu", [upd("reviews/rv2", likedBy=[], likeCount=0)]),
     (True, "moderator approves a restaurant", "mod", [upd("restaurants/cho", status="APPROVED")]),
     (True, "contributor deletes a pending restaurant", "chu", [rm("restaurants/cho")]),
+    (True, "moderator rejects a pending restaurant", "mod", [upd("restaurants/cho", status="REJECTED")]),
+    (True, "moderator closes an approved restaurant", "mod", [upd("restaurants/ok", status="CLOSED")]),
+    (True, "moderator reopens a closed restaurant", "mod", [upd("restaurants/dong", status="APPROVED")]),
+    (True, "moderator re-approves a rejected restaurant", "mod", [upd("restaurants/tuchoi", status="APPROVED")]),
+    (True, "save a restaurant", "an", [put("users/an/saved_restaurants/ok", restaurantId="ok", createdAt=NOW)]),
+    (True, "edit own profile", "an", [upd("users/an", name="An", updatedAt=NOW)]),
 
     (False, "set the rating without a review", "an", [upd("restaurants/ok", ratingAvg=5.0)]),
     (False, "set the rating pointing at an old review", "an", [stats("ok", 5, 2, "rv1")]),
@@ -114,6 +130,17 @@ CASES = [  # (expected to be allowed, description, uid, writes)
     (False, "disabled account likes", "khoa", [upd("reviews/rv2", likedBy=["chu", "khoa"], likeCount=2)]),
     (False, "disabled account deletes its review", "khoa", [rm("reviews/k1"), stats("khac", 0, 0, "k1")]),
     (False, "user approves a restaurant", "chu", [upd("restaurants/cho", status="APPROVED")]),
+    (False, "moderator closes a pending restaurant", "mod", [upd("restaurants/cho", status="CLOSED")]),
+    (False, "moderator rejects an approved restaurant", "mod", [upd("restaurants/ok", status="REJECTED")]),
+    (False, "moderator sends a restaurant back to pending", "mod", [upd("restaurants/ok", status="PENDING")]),
+    (False, "review under someone else's name", "chu", [put("reviews/ok_chu", **review("chu", "ok", 3, userName="admin")), stats("ok", 4, 3, "ok_chu")]),
+    (False, "review with a wrong restaurant name", "chu", [put("reviews/ok_chu", **review("chu", "ok", 3, restaurantName="fake")), stats("ok", 4, 3, "ok_chu")]),
+    (False, "backdated review", "chu", [put("reviews/ok_chu", **review("chu", "ok", 3, createdAt=NOW - 86400000, updatedAt=NOW - 86400000)), stats("ok", 4, 3, "ok_chu")]),
+    (False, "review with an extra field", "chu", [put("reviews/ok_chu", **review("chu", "ok", 3, pinned=True)), stats("ok", 4, 3, "ok_chu")]),
+    (False, "edit with a fake update time", "an", [upd("reviews/rv1", rating=5, comment="x", updatedAt=NOW + 86400000), stats("ok", 4.5, 2, "rv1")]),
+    (False, "disabled account saves a restaurant", "khoa", [put("users/khoa/saved_restaurants/ok", restaurantId="ok", createdAt=NOW)]),
+    (False, "disabled account edits its profile", "khoa", [upd("users/khoa", name="K", updatedAt=NOW)]),
+    (False, "disabled account deletes its contribution", "khoa", [rm("contributions/ct1")]),
 ]
 
 

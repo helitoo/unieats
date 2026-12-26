@@ -76,8 +76,9 @@ public class SignupActivity extends AppCompatActivity {
             etEmailPhone.setError("Vui lòng nhập email hợp lệ");
             return;
         }
-        if (password.length() < 6) {
-            etPassword.setError("Mật khẩu phải có ít nhất 6 ký tự");
+        String problem = passwordProblem(password);
+        if (problem != null) {
+            etPassword.setError(problem);
             return;
         }
         if (!password.equals(confirm)) {
@@ -106,5 +107,15 @@ public class SignupActivity extends AppCompatActivity {
                 Toast.makeText(SignupActivity.this, message, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    /** Mirrors the Firebase Auth password policy (Console > Authentication > Settings); null when the password complies. */
+    static String passwordProblem(String password) {
+        if (password.length() < 6) return "Mật khẩu phải có ít nhất 6 ký tự";
+        if (!password.matches(".*[A-Z].*")) return "Mật khẩu phải có ít nhất 1 chữ hoa";
+        if (!password.matches(".*[a-z].*")) return "Mật khẩu phải có ít nhất 1 chữ thường";
+        if (!password.matches(".*[0-9].*")) return "Mật khẩu phải có ít nhất 1 chữ số";
+        if (!password.matches(".*[^A-Za-z0-9].*")) return "Mật khẩu phải có ít nhất 1 ký tự đặc biệt";
+        return null;
     }
 }

@@ -40,16 +40,6 @@
                     android:layout_height="match_parent"
                     android:background="#40000000" />
 
-                <!-- Title Overlay -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_centerInParent="true"
-                    android:text="Chi tiết quán ăn"
-                    android:textColor="@color/neutral_0"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
                 <!-- Circular Back Button -->
                 <ImageView
                     android:id="@+id/tvBack"

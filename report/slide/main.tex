@@ -187,7 +187,7 @@
   \item \textbf{Đối tượng:} sinh viên (người dùng), kiểm duyệt viên, quản trị viên.
   \item \textbf{Trong phạm vi:} tìm kiếm, lọc, xem chi tiết, chỉ đường, đánh giá, lưu quán, đóng góp, kiểm duyệt quán, quản lý người dùng.
   \item \textbf{Ngoài phạm vi:} đặt món, giao hàng, thanh toán trực tuyến, đăng nhập mạng xã hội.
-  \item \textbf{Dữ liệu mẫu:} 8 quán quanh Làng Đại học Thủ Đức, 5 danh mục, 7 đánh giá, 3 tài khoản; nạp bằng script \code{tools/seed/seed\_firestore.py}.
+  \item \textbf{Dữ liệu mẫu:} 8 quán quanh Làng Đại học Thủ Đức, 5 danh mục, 7 đánh giá, 4 tài khoản (ADMIN, MODERATOR, 2 USER); nạp bằng script \code{tools/seed/seed\_firestore.py}.
 \end{itemize}
 \end{frame}
 
@@ -335,6 +335,30 @@ Bản đồ & Intent Google Maps & Chỉ đường đến quán\\
 \end{tabular}
 \end{frame}
 
+
+% Screenshots: put PNG files in images/screens/ with the names below; a missing file shows a placeholder box.
+\newcommand{\screen}[2]{\begin{minipage}[t]{0.235\textwidth}\centering
+  \IfFileExists{images/screens/#1.png}{\includegraphics[height=0.68\textheight,width=\linewidth,keepaspectratio]{images/screens/#1.png}}%
+  {\fbox{\parbox[c][0.6\textheight][c]{0.85\linewidth}{\centering\scriptsize Thiếu ảnh\\\texttt{\detokenize{#1}.png}}}}\\[2pt]
+  {\scriptsize #2}\end{minipage}}
+
+\begin{frame}
+\frametitle{Giao diện: khám phá và tìm kiếm}
+\centering
+\screen{signin}{Đăng nhập}\hfill\screen{home}{Trang chủ}\hfill\screen{search}{Tìm kiếm, bộ lọc}\hfill\screen{detail}{Chi tiết quán}
+\end{frame}
+
+\begin{frame}
+\frametitle{Giao diện: đánh giá, đóng góp, quán đã lưu}
+\centering
+\screen{write_review}{Viết đánh giá}\hfill\screen{reviews}{Danh sách đánh giá}\hfill\screen{contribute}{Đóng góp quán}\hfill\screen{saved}{Quán yêu thích}
+\end{frame}
+
+\begin{frame}
+\frametitle{Giao diện: kiểm duyệt và quản trị}
+\centering
+\screen{profile}{Hồ sơ (MODERATOR/ADMIN)}\hfill\screen{moderation}{Kiểm duyệt quán}\hfill\screen{history}{Lịch sử đóng góp}\hfill\screen{users}{Quản lý người dùng}
+\end{frame}
 
 \begin{frame}
 \frametitle{Firestore Security Rules}

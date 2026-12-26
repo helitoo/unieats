@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -100,7 +99,7 @@ public class RestaurantAdapter extends RecyclerView.Adapter<RestaurantAdapter.Vi
     public static class ViewHolder extends RecyclerView.ViewHolder {
         ImageView ivRestaurantCover;
         TextView tvRestaurantName, tvRating, tvReviewCountDistance, tvPriceRange, tvTag;
-        Button btnUnsave;
+        View btnUnsave;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);

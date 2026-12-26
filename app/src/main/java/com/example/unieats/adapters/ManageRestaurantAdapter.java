@@ -106,15 +106,21 @@ public class ManageRestaurantAdapter extends RecyclerView.Adapter<ManageRestaura
             }
         });
 
+        // Only the moves allowed from the current status are offered.
+        holder.btnApprove.setVisibility(DataRepository.canChangeStatus(status, "APPROVED") ? View.VISIBLE : View.GONE);
+        holder.btnReject.setVisibility(DataRepository.canChangeStatus(status, "REJECTED") ? View.VISIBLE : View.GONE);
+        holder.btnClose.setVisibility(DataRepository.canChangeStatus(status, "CLOSED") ? View.VISIBLE : View.GONE);
+        holder.btnApprove.setText("CLOSED".equals(status) ? "Mở lại" : "REJECTED".equals(status) ? "Duyệt lại" : "Duyệt");
+
         holder.btnApprove.setOnClickListener(v -> changeStatus(holder, item, "APPROVED"));
         holder.btnReject.setOnClickListener(v -> changeStatus(holder, item, "REJECTED"));
         holder.btnClose.setOnClickListener(v -> changeStatus(holder, item, "CLOSED"));
     }
 
     private void changeStatus(ViewHolder holder, Restaurant item, String status) {
-        if (status.equalsIgnoreCase(item.getStatus())) return;
+        if (!DataRepository.canChangeStatus(item.getStatus(), status)) return;
         setButtonsEnabled(holder, false);
-        DataRepository.updateRestaurantStatus(item.getRestaurantId(), status, new DataRepository.Callback<Void>() {
+        DataRepository.updateRestaurantStatus(item.getRestaurantId(), item.getStatus(), status, new DataRepository.Callback<Void>() {
             @Override
             public void onSuccess(Void result) {
                 setButtonsEnabled(holder, true);

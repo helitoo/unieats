@@ -108,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:background="@drawable/bg_input_field"
-            android:hint="Tối thiểu 6 ký tự"
+            android:hint="≥ 6 ký tự, chữ hoa, thường, số, ký tự đặc biệt"
             android:inputType="textPassword"
             android:paddingHorizontal="14dp"
             android:singleLine="true"

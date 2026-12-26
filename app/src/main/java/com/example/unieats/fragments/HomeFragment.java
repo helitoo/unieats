@@ -90,6 +90,7 @@ public class HomeFragment extends Fragment {
             public void onSuccess(List<Restaurant> all) {
                 if (!isAdded()) return;
                 LocationHelper.applyDistances(requireContext(), all);
+                LocationHelper.requestFix(requireContext(), () -> { if (isAdded()) loadRestaurants(); });
 
                 // Nearby: closest first when location is known, otherwise newest first.
                 List<Restaurant> nearby = new ArrayList<>(all);

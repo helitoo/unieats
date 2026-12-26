@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -260,9 +261,28 @@ public final class DataRepository {
                 .addOnFailureListener(e -> cb.onError(message(e)));
     }
 
+    /**
+     * Moderation moves allowed from each status; firestore.rules enforces the same table.
+     * PENDING -> APPROVED | REJECTED, APPROVED -> CLOSED, CLOSED -> APPROVED (reopen), REJECTED -> APPROVED (re-review).
+     */
+    public static boolean canChangeStatus(String from, String to) {
+        String f = from != null ? from.toUpperCase(Locale.ROOT) : "PENDING";
+        switch (f) {
+            case "PENDING": return "APPROVED".equals(to) || "REJECTED".equals(to);
+            case "APPROVED": return "CLOSED".equals(to);
+            case "CLOSED":
+            case "REJECTED": return "APPROVED".equals(to);
+            default: return false;
+        }
+    }
+
     /** Moderation: changes the restaurant status and mirrors APPROVED/REJECTED onto its contribution. */
-    public static void updateRestaurantStatus(String restaurantId, String status, Callback<Void> cb) {
+    public static void updateRestaurantStatus(String restaurantId, String from, String status, Callback<Void> cb) {
         if (offline(cb)) return;
+        if (!canChangeStatus(from, status)) {
+            cb.onError("Không thể chuyển quán sang trạng thái này");
+            return;
+        }
         fm().getContributionsRef().whereEqualTo("restaurantId", restaurantId).get()
                 .addOnSuccessListener(contribs -> {
                     WriteBatch batch = fm().getDb().batch();
@@ -579,7 +599,7 @@ public final class DataRepository {
         if (e instanceof FirebaseAuthInvalidUserException) return "Tài khoản không tồn tại hoặc đã bị vô hiệu hóa";
         if (e instanceof FirebaseAuthInvalidCredentialsException) return "Email hoặc mật khẩu không đúng";
         if (e instanceof FirebaseAuthUserCollisionException) return "Email này đã được đăng ký";
-        if (e instanceof FirebaseAuthWeakPasswordException) return "Mật khẩu quá yếu (tối thiểu 6 ký tự)";
+        if (e instanceof FirebaseAuthWeakPasswordException) return "Mật khẩu quá yếu: cần tối thiểu 6 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt";
         if (e instanceof FirebaseNetworkException) return FirebaseManager.OFFLINE_MESSAGE;
         if (e instanceof FirebaseFirestoreException) {
             FirebaseFirestoreException.Code code = ((FirebaseFirestoreException) e).getCode();

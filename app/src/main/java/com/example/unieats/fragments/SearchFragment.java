@@ -101,6 +101,11 @@ public class SearchFragment extends Fragment {
                 fullList.clear();
                 fullList.addAll(result);
                 filter(etSearchQuery.getText().toString());
+                LocationHelper.requestFix(requireContext(), () -> {
+                    if (!isAdded()) return;
+                    LocationHelper.applyDistances(requireContext(), fullList);
+                    filter(etSearchQuery.getText().toString());
+                });
             }
 
             @Override
