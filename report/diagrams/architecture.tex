@@ -2,30 +2,41 @@
 \input{style}
 \begin{document}
 \begin{tikzpicture}[
-  layer/.style={box, text width=4.2cm, minimum height=1.0cm, font=\footnotesize},
-  helper/.style={sbox, text width=3.4cm, minimum height=0.9cm, font=\footnotesize},
-  cloud/.style={draw=Orange, fill=Orange!8, rounded corners=4pt, line width=0.8pt, align=center, text width=4.2cm, minimum height=1.05cm, font=\footnotesize, inner sep=4pt}]
-\node[layer] (ui)   at (0,0)    {\textbf{Giao diện}: Activities, Fragments};
-\node[layer] (ad)   at (0,-1.4) {\textbf{Adapters} (RecyclerView)};
-\node[layer] (repo) at (0,-2.8) {\textbf{DataRepository}: truy cập dữ liệu, Callback bất đồng bộ};
-\node[layer] (ent)  at (0,-4.2) {\textbf{Entities}: User, Restaurant, Review, Contribution, Category};
-\node[helper] (ih) at (5.4,-2.8) {\textbf{ImageHelper} (Glide)};
-\node[helper] (cm) at (5.4,-4.0) {\textbf{CloudinaryManager}};
-\node[helper] (lh) at (5.4,-5.4) {\textbf{LocationHelper}};
-\node[lbl, align=center] (note) at (5.4,-6.25) {tiện ích dùng chung, gọi từ Giao diện / Adapters};
-\draw[arr] (ui) -- (ad); \draw[arr] (ad) -- (repo); \draw[arr] (repo) -- (ent);
+  layer/.style={box, text width=4.4cm, minimum height=1.05cm, font=\footnotesize},
+  helper/.style={sbox, text width=3.5cm, minimum height=0.95cm, font=\footnotesize},
+  cloud/.style={draw=Orange, fill=Orange!8, rounded corners=4pt, line width=0.8pt, align=center, text width=4.0cm, minimum height=1.05cm, font=\footnotesize, inner sep=4pt}]
+\node[layer] (ui)   at (0,0)    {\textbf{Giao diện}: 14 Activity, 4 Fragment};
+\node[layer] (ad)   at (0,-1.8) {\textbf{Adapters} (RecyclerView)};
+\node[layer] (repo) at (0,-3.6) {\textbf{DataRepository}: truy cập dữ liệu, Callback bất đồng bộ};
+\node[layer] (ent)  at (0,-5.4) {\textbf{Entities}: User, Restaurant, Menu, Category, Review, Contribution};
+\node[helper] (fm) at (6.2,-5.4) {\textbf{FirebaseManager}};
+\node[helper] (ih) at (6.2,-3.6) {\textbf{ImageHelper} (Glide)\\[-1pt]\scriptsize dùng cả trong Adapters};
+\node[helper] (cm) at (6.2,-2.4) {\textbf{CloudinaryManager}};
+\node[helper] (lh) at (6.2,-1.2) {\textbf{LocationHelper}};
+\draw[arr] (ui) -- node[lbl, right]{danh sách} (ad);
+\draw[arr] (ad) -- node[lbl, right]{thao tác từng dòng} (repo);
+\draw[arr] (repo) -- node[lbl, right]{ánh xạ} (ent);
+\draw[arr] (ui.west) -- ++(-0.45,0) |- node[lbl, pos=0.25, above, rotate=90]{đọc / ghi dữ liệu} (repo.west);
+% UI uses the helpers
+\draw[arr] ([yshift=-0.2cm]ui.east) -- ++(0.95,0) |- (lh.west);
+\draw[arr] ([yshift=-0.2cm]ui.east) -- ++(0.95,0) |- (cm.west);
+\draw[arr] ([yshift=-0.2cm]ui.east) -- ++(0.95,0) |- ([yshift=0.15cm]ih.west);
+\draw[arr] (repo.east) -- ++(0.6,0) |- (fm.west);
 \begin{scope}[on background layer]
-\node[draw=MainColor, dashed, rounded corners=6pt, fit=(ui)(ent)(ih)(cm)(lh)(note), inner sep=9pt,
+\coordinate (pad) at (-3.0,0);
+\node[draw=MainColor, dashed, rounded corners=6pt, fit=(ui)(ent)(ih)(cm)(lh)(fm)(pad), inner sep=9pt,
   label={[font=\bfseries, text=MainColor]above:Ứng dụng Android (Java)}] (app) {};
 \end{scope}
-\node[cloud] (auth) at (11.6,0)    {\textbf{Firebase Authentication}\\Email/mật khẩu, đặt lại mật khẩu};
-\node[cloud] (fs)   at (11.6,-1.4) {\textbf{Cloud Firestore} + Security Rules};
-\node[cloud] (cl)   at (11.6,-3.4) {\textbf{Cloudinary}\\lưu trữ ảnh + CDN};
-\node[cloud, draw=TextSoft, fill=TextSoft!6] (gm) at (11.6,-5.4) {\textbf{Google Maps, Geocoder}\\chỉ đường, tọa độ địa chỉ};
-\draw[arr, draw=Orange] (repo.east) -- ++(0.5,0) |- node[lbl, pos=0.75, above]{xác thực} (auth.west);
-\draw[arr, draw=Orange] (repo.east) ++(0.5,0) |- node[lbl, pos=0.75, above]{đọc/ghi, transaction} (fs.west);
-\draw[arr, draw=Orange] (cm.east) -- node[lbl, below, sloped]{upload (unsigned)} (cl.west);
-\draw[darr, draw=Orange] (cl.west) -- node[lbl, above, sloped]{tải ảnh} (ih.east);
-\draw[arr] (lh.east) -- node[lbl, above]{Intent / API hệ thống} (gm.west);
+\node[cloud, draw=TextSoft, fill=TextSoft!6] (gm) at (12.7,0) {\textbf{Google Maps}\\chỉ đường};
+\node[cloud, draw=TextSoft, fill=TextSoft!6] (sys) at (12.7,-1.35) {\textbf{Dịch vụ vị trí Android}\\LocationManager, Geocoder};
+\node[cloud] (cl)   at (12.7,-3.0) {\textbf{Cloudinary}\\lưu trữ ảnh + CDN};
+\node[cloud] (auth) at (12.7,-4.7) {\textbf{Firebase Authentication}\\Email / mật khẩu};
+\node[cloud] (fs)   at (12.7,-6.1) {\textbf{Cloud Firestore}\\+ Security Rules};
+\draw[arr] ([yshift=0.1cm]ui.east) -- node[lbl, above, pos=0.42]{Intent (từ màn hình chi tiết quán)} ([yshift=0.1cm]gm.west);
+\draw[arr] (lh.east) -- (lh.east -| sys.west);
+\draw[arr, draw=Orange] (cm.east) -- ++(0.75,0) |- node[lbl, pos=0.75, above]{tải lên} ([yshift=0.2cm]cl.west);
+\draw[darr, draw=Orange] ([yshift=-0.25cm]cl.west) -- ++(-1.25,0) |- node[lbl, pos=0.72, below]{ảnh} (ih.east);
+\draw[arr, draw=Orange] (fm.east) -- ++(0.75,0) |- node[lbl, pos=0.75, above]{xác thực} (auth.west);
+\draw[arr, draw=Orange] (fm.east) -- ++(0.75,0) |- node[lbl, pos=0.75, below]{đọc / ghi} (fs.west);
 \end{tikzpicture}
 \end{document}

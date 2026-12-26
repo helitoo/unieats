@@ -2,42 +2,55 @@
 \input{style}
 \begin{document}
 \begin{tikzpicture}[
-  uc/.style={ellipse, draw=MainColor, fill=MainColor!8, line width=0.8pt, minimum height=0.75cm, text width=4.4cm, align=center, font=\footnotesize, inner sep=1pt},
+  uc/.style={ellipse, draw=MainColor, fill=MainColor!8, line width=0.8pt, minimum height=0.9cm, minimum width=3.9cm, text width=3.1cm, align=center, font=\footnotesize, inner sep=0pt},
+  sub/.style={uc, draw=TextSoft, fill=white},
   actor/.style={font=\small\bfseries, align=center},
-  link/.style={line width=0.6pt, draw=TextSoft}]
+  link/.style={line width=0.6pt, draw=TextSoft},
+  dep/.style={darr, line width=0.6pt},
+  gen/.style={-{Triangle[open,length=3mm]}, line width=0.8pt, draw=TextSoft}]
 \newcommand{\stick}[2]{%
   \begin{scope}[shift={(#1)}, line width=0.9pt, draw=TextSoft]
     \draw (0,0.55) circle (0.18); \draw (0,0.37) -- (0,-0.15); \draw (-0.3,0.2) -- (0.3,0.2);
     \draw (0,-0.15) -- (-0.22,-0.5); \draw (0,-0.15) -- (0.22,-0.5);
     \node[actor, below] at (0,-0.55) {#2};
   \end{scope}}
-\draw[MainColor, line width=1pt, rounded corners=6pt] (-3.4,5.6) rectangle (9.4,-9.0);
-\node[font=\bfseries, text=MainColor] at (3.0,5.2) {Ứng dụng UniEats (Android)};
-
-\node[uc] (u1) at (0,4.2) {Đăng ký, đăng nhập, quên mật khẩu};
-\node[uc] (u2) at (0,2.85) {Xem trang chủ, quán gần tôi, xu hướng};
-\node[uc] (u3) at (0,1.5) {Tìm kiếm, lọc theo danh mục, giá, khoảng cách, giờ mở};
-\node[uc] (u4) at (0,0.15)   {Xem chi tiết quán, ảnh, chỉ đường};
-\node[uc] (u5) at (0,-1.2) {Lưu / bỏ lưu quán yêu thích};
-\node[uc] (u6) at (0,-2.55) {Viết, sửa, xóa đánh giá kèm ảnh};
-\node[uc] (u7) at (0,-3.9) {Thích đánh giá};
-\node[uc] (u8) at (0,-5.25) {Đóng góp quán mới (ảnh bìa, ảnh thực đơn)};
-\node[uc] (u9) at (0,-6.6) {Xem lịch sử, quán đã đóng góp, xóa quán của mình};
-\node[uc] (u10) at (0,-7.95) {Cập nhật hồ sơ cá nhân};
-
-\node[uc] (m1) at (6.2,0.9) {Duyệt / từ chối / đóng cửa quán};
-\node[uc] (m2) at (6.2,-0.6) {Xóa đánh giá vi phạm};
-\node[uc] (a1) at (6.2,-5.6) {Quản lý người dùng: tìm kiếm, khóa / mở khóa};
-\node[uc] (a2) at (6.2,-7.1) {Xem thống kê người dùng, quán ăn};
-
-\stick{-5.6,-1.8}{Người dùng\\(USER)}
-\stick{11.9,0}{Kiểm duyệt viên\\(MODERATOR)}
-\stick{11.9,-6.4}{Quản trị viên\\(ADMIN)}
-
-\foreach \u in {u1,u2,u3,u4,u5,u6,u7,u8,u9,u10} \draw[link] (-5.25,-1.6) -- (\u.west);
-\foreach \u in {m1,m2} \draw[link] (11.55,0.1) -- (\u.east);
-\foreach \u in {a1,a2} \draw[link] (11.55,-6.3) -- (\u.east);
-\draw[-{Triangle[open,length=3mm]}, line width=0.8pt, draw=TextSoft] (11.9,-5.55) -- node[lbl,right]{kế thừa} (11.9,-0.95);
-\draw[-{Triangle[open,length=3mm]}, line width=0.8pt, draw=TextSoft] (11.9,0.85) -- (11.9,6.2) -- node[lbl,above]{kế thừa: MODERATOR có mọi chức năng của USER} (-5.6,6.2) -- (-5.6,-0.95);
+\draw[MainColor, line width=1pt, rounded corners=6pt] (-2.3,1.5) rectangle (13.1,-14.0);
+\node[font=\bfseries, text=MainColor] at (5.4,1.1) {Ứng dụng UniEats (Android)};
+% same order and names as the use case table in the report
+\foreach \n/\y/\t in {1/0/Đăng ký, 2/-1.2/{Đăng nhập, đặt lại mật khẩu}, 3/-2.4/Đăng xuất, 4/-3.6/Khám phá quán ăn, 5/-4.8/Tìm kiếm và lọc quán,
+  6/-6.0/Xem chi tiết và chỉ đường, 7/-7.4/{Lưu / bỏ lưu quán}, 8/-8.6/{Viết, sửa, xóa đánh giá}, 9/-9.8/Thích đánh giá, 10/-11.0/Đóng góp quán ăn,
+  11/-12.2/{Xem lịch sử, quán đã đóng góp}, 12/-13.4/Cập nhật hồ sơ}
+  \node[uc] (u\n) at (0,\y) {\t};
+\node[sub] (s5) at (5.4,-4.8)  {Lọc nhanh, sắp xếp theo giá};
+\node[sub] (s6) at (5.4,-6.0)  {Mở Google Maps};
+\node[sub] (s8a) at (5.4,-7.4) {Đính kèm ảnh, chia sẻ};
+\node[sub] (s8b) at (5.4,-8.6) {Cập nhật điểm trung bình};
+\node[sub] (s10) at (5.4,-11.0) {Tải ảnh, tạo bản ghi đóng góp};
+\node[sub] (s13) at (5.4,-12.2) {Cập nhật bản ghi đóng góp};
+\node[uc] (u14) at (10.8,-8.6)  {Xóa đánh giá vi phạm};
+\node[uc] (u13) at (10.8,-11.0) {Kiểm duyệt quán ăn};
+\node[uc] (u15) at (10.8,-13.0) {Quản lý người dùng};
+\draw[dep] (s5) -- node[lbl,above]{«extend»} (u5);
+\draw[dep] (s6) -- node[lbl,above]{«extend»} (u6);
+\draw[dep] (u7) -- node[lbl,right]{«extend»} (u6);
+\draw[dep] (s8a.west) -- node[lbl,above,sloped]{«extend»} (u8.north east);
+\draw[dep] (u8) -- node[lbl,below]{«include»} (s8b);
+\draw[dep] (u14) -- node[lbl,above]{«include»} (s8b);
+\draw[dep] (u10) -- node[lbl,above]{«include»} (s10);
+\draw[dep] (u13.south west) -- node[lbl,above,sloped]{«include»} (s13.east);
+\stick{-4.4,-0.8}{Khách}
+\stick{-4.4,-7.8}{Người dùng\\(USER)}
+\stick{15.4,-9.6}{Kiểm duyệt viên\\(MODERATOR)}
+\stick{15.4,-13.2}{Quản trị viên\\(ADMIN)}
+% association lines run on a vertical bus so they never cross the actor labels
+\draw[link] (-4.05,-0.6) -- (-2.8,-0.6) (-2.8,0) -- (-2.8,-1.2);
+\foreach \u in {1,2} \draw[link] (-2.8,0 |- u\u.west) -- (u\u.west);
+\draw[link] (-4.05,-7.6) -- (-2.8,-7.6) (-2.8,-2.4) -- (-2.8,-13.4);
+\foreach \u in {3,...,12} \draw[link] (-2.8,0 |- u\u.west) -- (u\u.west);
+\draw[link] (15.05,-9.4) -- (13.6,-9.4) (13.6,-8.6) -- (13.6,-11.0);
+\foreach \u in {13,14} \draw[link] (13.6,0 |- u\u.east) -- (u\u.east);
+\draw[link] (15.05,-13.0) -- (u15.east);
+\draw[gen] (15.4,-12.4) -- node[lbl,right]{kế thừa} (15.4,-11.2);
+\draw[gen] (15.4,-8.8) -- (15.4,2.1) -- node[lbl,above]{kế thừa} (-5.7,2.1) -- (-5.7,-7.6) -- (-4.75,-7.6);
 \end{tikzpicture}
 \end{document}
